@@ -1454,6 +1454,7 @@
       const distTxt = (m.distKm != null && userCoord) ? ` · 내 위치에서 ${m.distKm}km` : '';
       const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
       const marketLabel = m.marketIsAppraisal ? '감정가 대비 갭' : '시세 할인율';
+      const marketTag = m.marketIsAppraisal ? `<span class="tag amber">시세 미확인</span>` : '';
       const marketFoot = m.marketIsAppraisal ? '시세 미확인(감정가 기준)' : `시세 ${fmtMan(item.market)}`;
 
       return `
@@ -1464,6 +1465,7 @@
                 ${ddayTag}
                 <span class="tag">유찰 ${esc(item.fails == null ? 0 : item.fails)}회</span>
                 <span class="tag">${esc(item.type || '기타')}</span>
+                ${marketTag}
                 ${rightTag}
                 ${overTag}
                 ${favTag}
@@ -1525,7 +1527,7 @@
     const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인 · 예상 매도가 대체)' : '최근 실거래 시세 (예상 매도가)';
     const distLine = m.distKm != null && userCoord ? ` · 내 위치에서 ${m.distKm}km` : '';
     const sourceLink = item.sourceUrl
-      ? `<a class="btn btn-primary" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
+      ? `<a class="btn" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
       : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
 
     sheetBody.innerHTML = `
