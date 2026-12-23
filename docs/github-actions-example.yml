@@ -1,0 +1,60 @@
+# 예시 파일 — 실제 워크플로로 쓰려면 GitHub 웹 UI에서
+#   저장소 → Add file → Create new file
+#   파일 경로: .github/workflows/fetch-data.yml
+# 로 만들고 이 내용을 그대로 붙여넣으세요.
+#
+# (Pickle의 GitHub 연결 토큰에는 workflows 쓰기 권한이 없어 CLI push로는
+#  .github/workflows/*.yml 을 올릴 수 없습니다. 그래서 이 파일은 docs/ 에 예시로 둡니다.)
+#
+# 사전 준비:
+#   저장소 → Settings → Secrets and variables → Actions → New repository secret
+#     1) ONBID_API_KEY  : 공공데이터포털 "한국자산관리공사_온비드 부동산 물건목록 조회서비스" 인증키
+#     2) MOLIT_API_KEY  : 공공데이터포털 "국토교통부_아파트 매매 실거래가 상세 자료" 인증키
+
+name: 실데이터 갱신 (온비드 공매 + 국토부 실거래가)
+
+on:
+  schedule:
+    # 매일 06:00 KST (전날 21:00 UTC)
+    - cron: '0 21 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-auction-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 파서 자체 점검 (오프라인)
+        run: python3 scripts/fetch_public_data.py --self-test
+
+      - name: 공공데이터 수집 → data/properties.json 갱신
+        env:
+          ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+        run: python3 scripts/fetch_public_data.py --months 3 --max-items 60
+
+      - name: 변경분 커밋·푸시
+        run: |
+          if git diff --quiet -- data/properties.json; then
+            echo "data/properties.json 변경 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/properties.json
+          git commit -m "chore(data): 온비드 공매·국토부 실거래가 실데이터 갱신 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

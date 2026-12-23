@@ -1,0 +1,1829 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>경매 매력점수 레이더 — 공매·실거래 기반 물건 점수와 순수익 계산</title>
+<meta name="description" content="지역·반경·실투자금 조건으로 공매·경매 물건의 매력점수와 보수적 세후 순수익을 계산해 보여주는 웹사이트. 온비드 공매 + 국토부 아파트 실거래가 데이터 기반.">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1114" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23111214'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%234ADE80' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%234ADE80'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F1F3F6;
+    --fill-strong: #E6E9EE;
+    --text: #111214;
+    --quiet: #5C616B;
+    --faint: #8C939E;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #0E7A4B;
+    --green-bg: #E7F5EE;
+    --amber: #A15C00;
+    --amber-bg: #FEF3DC;
+    --red: #B42318;
+    --red-bg: #FDECEB;
+    --blue: #1D4ED8;
+    --blue-bg: #EAF0FF;
+    --radius-card: 20px;
+    --radius-part: 12px;
+    --radius-pill: 999px;
+    --shadow-float: 0 10px 36px rgb(0 0 0 / .16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0F1114;
+      --card: #1A1D22;
+      --fill: rgb(255 255 255 / .07);
+      --fill-strong: rgb(255 255 255 / .12);
+      --text: #F4F5F7;
+      --quiet: #AEB4C0;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #4ADE80;
+      --green-bg: rgb(74 222 128 / .14);
+      --amber: #FBBF24;
+      --amber-bg: rgb(251 191 36 / .14);
+      --red: #F87171;
+      --red-bg: rgb(248 113 113 / .14);
+      --blue: #60A5FA;
+      --blue-bg: rgb(96 165 250 / .14);
+      --shadow-float: 0 12px 40px rgb(0 0 0 / .48);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body.modal-open { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+
+  button, select, input {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+  }
+  :focus-visible {
+    outline: 2px solid var(--key);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .skip-link {
+    position: absolute;
+    left: 12px; top: -60px;
+    z-index: 100;
+    background: var(--key);
+    color: var(--on-key);
+    padding: 10px 14px;
+    border-radius: var(--radius-part);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: top 120ms ease-out;
+  }
+  .skip-link:focus { top: 12px; }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 800;
+  }
+  .header .sub {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+
+  .notice {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border-radius: var(--radius-part);
+    padding: 11px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .notice strong { font-weight: 700; }
+  .notice.live { background: var(--blue-bg); color: var(--blue); }
+  .notice .notice-text { flex: 1 1 320px; min-width: 0; }
+  .notice-links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .notice a:not(.btn) {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+  }
+
+  .geo-notice {
+    background: var(--fill);
+    color: var(--quiet);
+    border-radius: var(--radius-part);
+    padding: 9px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .geo-notice[hidden] { display: none; }
+  .geo-notice .geo-text { flex: 1 1 240px; min-width: 0; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 880px) {
+    .layout {
+      grid-template-columns: 330px minmax(0, 1fr);
+      align-items: start;
+      gap: 18px;
+    }
+    .filters-col {
+      position: sticky;
+      top: 14px;
+    }
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 18px;
+  }
+
+  .section-title {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-title .count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+
+  .loc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+
+  select, input[type="number"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius-part);
+    background: var(--fill);
+    font-size: 14px;
+    font-weight: 600;
+    outline: none;
+  }
+  select {
+    padding-right: 32px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--quiet) 50%), linear-gradient(135deg, var(--quiet) 50%, transparent 50%);
+    background-position: calc(100% - 16px) 19px, calc(100% - 11px) 19px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  select:focus-visible, input[type="number"]:focus-visible {
+    box-shadow: 0 0 0 2px var(--key);
+    outline: none;
+  }
+
+  .btn {
+    appearance: none;
+    border: 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-part);
+    background: var(--fill);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .btn-block { width: 100%; }
+  .btn-small {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+    border-radius: var(--radius-pill);
+    background: var(--card);
+    color: var(--text);
+  }
+
+  .loc-status {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.4;
+    min-height: 16px;
+  }
+
+  .divider-gap { height: 14px; }
+
+  .preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .chip {
+    appearance: none;
+    border: 0;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    background: var(--fill);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .chip:active { transform: scale(.96); }
+  .chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  .range-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .range-val {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--key);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .filter-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 0;
+    cursor: pointer;
+  }
+  .toggle-row .t-label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .toggle-row .t-desc {
+    font-size: 12px;
+    color: var(--quiet);
+    margin-top: 2px;
+  }
+  .switch {
+    position: relative;
+    width: 46px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch span {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+    transition: background 150ms ease-out;
+  }
+  .switch span::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform 150ms ease-out;
+    box-shadow: 0 1px 3px rgb(0 0 0 / .2);
+  }
+  .switch input:checked + span { background: var(--key); }
+  .switch input:checked + span::after { transform: translateX(18px); background: var(--on-key); }
+  .switch input:focus-visible + span { outline: 2px solid var(--key); outline-offset: 2px; }
+
+  /* Summary bar */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    min-width: 0;
+  }
+  .stat .k {
+    font-size: 12px;
+    color: var(--quiet);
+    font-weight: 600;
+  }
+  .stat .v {
+    margin-top: 6px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .stat .v small {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin-left: 2px;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toolbar select {
+    width: auto;
+    min-width: 140px;
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  /* List */
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item:active { transform: scale(.985); }
+
+  .item-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .item-main { min-width: 0; flex: 1; }
+  .item-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--fill);
+    color: var(--quiet);
+  }
+  .tag.green { background: var(--green-bg); color: var(--green); }
+  .tag.amber { background: var(--amber-bg); color: var(--amber); }
+  .tag.red { background: var(--red-bg); color: var(--red); }
+  .tag.blue { background: var(--blue-bg); color: var(--blue); }
+
+  .item-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .item-addr {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+
+  .score-box {
+    flex-shrink: 0;
+    min-width: 68px;
+    text-align: right;
+  }
+  .score-num {
+    font-size: 28px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .score-num.s { color: var(--green); }
+  .score-num.a { color: var(--blue); }
+  .score-num.b { color: var(--amber); }
+  .score-num.c { color: var(--quiet); }
+  .score-grade {
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--quiet);
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 10px 12px;
+  }
+  @media (max-width: 480px) {
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .summary-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .summary-grid .stat:last-child {
+      grid-column: span 2;
+    }
+  }
+  .m .mk {
+    font-size: 11px;
+    color: var(--quiet);
+    font-weight: 600;
+  }
+  .m .mv {
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .mv.pos { color: var(--green); }
+  .mv.neg { color: var(--red); }
+
+  .item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--quiet);
+  }
+
+  .empty {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  .empty strong {
+    display: block;
+    color: var(--text);
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+
+  /* Modal */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / .48);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+    z-index: 50;
+  }
+  .backdrop.open { display: flex; }
+  @media (min-width: 720px) {
+    .backdrop { align-items: center; }
+  }
+  .sheet {
+    width: 100%;
+    max-width: 580px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--card);
+    border-radius: 24px;
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-float);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sheet-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .sheet-head .meta {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .close-btn {
+    appearance: none;
+    border: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .subcard {
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .subcard h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 48px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-track {
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--key);
+  }
+  .bar-score {
+    text-align: right;
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    padding: 5px 0;
+  }
+  .kv-row .k { color: var(--quiet); }
+  .kv-row .v { font-weight: 700; text-align: right; }
+  .kv-row.total {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fill-strong);
+    font-size: 15px;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .check-item input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1.5px solid var(--quiet);
+    background: transparent;
+    flex-shrink: 0;
+    position: relative;
+    cursor: pointer;
+  }
+  .check-item input[type="checkbox"]:checked {
+    background: var(--key);
+    border-color: var(--key);
+  }
+  .check-item input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--on-key);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .sheet-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .sheet-actions a.btn { text-decoration: none; }
+  .sheet-links {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    font-size: 12px;
+    color: var(--quiet);
+  }
+  .sheet-links a {
+    color: var(--quiet);
+    text-underline-offset: 2px;
+  }
+  .sheet-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.5;
+  }
+
+  .info-card {
+    margin-top: 16px;
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 18px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--quiet);
+  }
+  .info-card h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .info-card p { margin: 0 0 8px; }
+  .info-card p:last-of-type { margin-bottom: 0; }
+  .info-card strong { color: var(--text); font-weight: 700; }
+  .info-card .link-row {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .info-card .link-row a {
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .footer-note {
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.5;
+    text-align: center;
+  }
+  .footer-note a {
+    color: var(--text);
+    font-weight: 700;
+    text-underline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#results">물건 목록으로 바로 가기</a>
+<div class="wrap">
+  <header class="header">
+    <div>
+      <h1>경매 매력점수 레이더</h1>
+      <p class="sub">지역·반경·실투자금 조건으로 임박 물건의 매력점수와 보수적 순수익을 계산해요</p>
+    </div>
+    <button class="btn" id="btnFavOnly" type="button" aria-pressed="false">관심 물건만</button>
+  </header>
+
+  <div class="geo-notice" id="geoNotice" hidden>
+    <span class="geo-text" id="geoNoticeText"></span>
+    <button class="btn btn-small" id="btnGeoTop" type="button">내 위치로 다시 잡기</button>
+  </div>
+
+  <div class="notice" id="dataBanner" role="note">
+    <span class="notice-text" id="dataBannerText">데이터를 불러오는 중이에요…</span>
+    <span class="notice-links">
+      <a id="linkReadme" href="https://github.com/chosun8do40-sudo/auction-radar#실데이터-연동" target="_blank" rel="noopener">실데이터 연동 방법</a>
+      <a href="https://www.data.go.kr" target="_blank" rel="noopener">공공데이터포털</a>
+    </span>
+  </div>
+
+  <div class="layout">
+    <!-- Filters -->
+    <aside class="filters-col" aria-label="검색 조건">
+      <div class="card">
+        <h2 class="section-title">지역 · 반경</h2>
+        <div class="loc-grid">
+          <div class="field">
+            <label for="selRegion">지역 (시·도)</label>
+            <select id="selRegion"></select>
+          </div>
+          <div class="field">
+            <label for="selRadius">반경</label>
+            <select id="selRadius">
+              <option value="province">해당 도 전체</option>
+              <option value="10">10km 이내</option>
+              <option value="20">20km 이내</option>
+              <option value="30">30km 이내</option>
+              <option value="50">50km 이내</option>
+              <option value="all">전국</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" id="btnGeo" type="button">내 위치로 다시 잡기</button>
+        <p class="loc-status" id="locStatus" aria-live="polite">현재 위치를 확인하고 있어요…</p>
+
+        <div class="divider-gap"></div>
+
+        <h2 class="section-title">투자 · 안전 조건</h2>
+        <div class="field">
+          <label for="inpBudget">내 실투자금 한도 (만원)</label>
+          <input id="inpBudget" type="number" inputmode="numeric" min="500" max="99999" step="500" value="3000">
+          <div class="preset-row" id="budgetPresets">
+            <button class="chip" type="button" data-val="1500">1,500만</button>
+            <button class="chip active" type="button" data-val="3000">3,000만</button>
+            <button class="chip" type="button" data-val="5000">5,000만</button>
+            <button class="chip" type="button" data-val="10000">1억</button>
+            <button class="chip" type="button" data-val="99999">제한없음</button>
+          </div>
+        </div>
+
+        <div class="divider-gap"></div>
+
+        <div class="field">
+          <div class="range-head">
+            <label for="rngLtv">예상 대출 비율 (LTV)</label>
+            <span class="range-val" id="ltvVal">70%</span>
+          </div>
+          <input id="rngLtv" type="range" min="50" max="90" step="5" value="70">
+          <p class="loc-status" style="margin-top:0">기본값은 보수적(70%)으로 뒀어요. 실제 대출 한도는 금융사·지역 규제에 따라 달라요.</p>
+        </div>
+
+        <div class="divider-gap"></div>
+
+        <div class="field">
+          <label for="selTax">보유·매도 가정 (양도세)</label>
+          <select id="selTax">
+            <option value="short">단기 매도 (1년 미만 · 77% 가정)</option>
+            <option value="mid">중기 보유 (1~2년 · 66% 가정)</option>
+            <option value="long">장기 보유 (2년+ · 일반세율 약 25%)</option>
+          </select>
+        </div>
+
+        <div class="divider-gap"></div>
+
+        <div class="filter-grid-2">
+          <div class="field">
+            <label for="selType">물건 유형</label>
+            <select id="selType">
+              <option value="all">전체</option>
+              <option value="아파트">아파트</option>
+              <option value="오피스텔">오피스텔</option>
+              <option value="빌라">빌라·연립</option>
+              <option value="기타">기타(상가·토지 등)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="selDue">매각기일</label>
+            <select id="selDue">
+              <option value="all">전체</option>
+              <option value="7">7일 이내</option>
+              <option value="14">14일 이내</option>
+              <option value="30">30일 이내</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="selFail">최소 유찰</label>
+            <select id="selFail">
+              <option value="0">전체</option>
+              <option value="1">1회 이상</option>
+              <option value="2">2회 이상</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="selVol">최소 월 거래량</label>
+            <select id="selVol">
+              <option value="0">전체</option>
+              <option value="1">월 1건+</option>
+              <option value="2">월 2건+</option>
+              <option value="3">월 3건+</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="divider-gap"></div>
+
+        <label class="toggle-row" for="chkSafe">
+          <div>
+            <div class="t-label">위험 권리 물건 제외</div>
+            <div class="t-desc">선순위 임차인·유치권·인수보증금 있는 물건 숨김</div>
+          </div>
+          <span class="switch">
+            <input id="chkSafe" type="checkbox" checked>
+            <span></span>
+          </span>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Results -->
+    <main id="results" style="min-width:0" tabindex="-1">
+      <div class="summary-grid">
+        <div class="stat">
+          <div class="k">조건 통과 물건</div>
+          <div class="v" id="statCount">0<small>건</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">최고 매력점수</div>
+          <div class="v" id="statTop">-<small>/100</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">7일 내 기일 임박</div>
+          <div class="v" id="statSoon">0<small>건</small></div>
+        </div>
+      </div>
+      <p class="sr-only" id="liveSummary" aria-live="polite"></p>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <strong style="font-size:15px" id="resultHeading">경기도 · 해당 도 전체</strong>
+        </div>
+        <div class="toolbar-right">
+          <select id="selSort" aria-label="정렬">
+            <option value="score">매력점수 순</option>
+            <option value="profit">예상 순수익 순</option>
+            <option value="dday">매각기일 임박순</option>
+            <option value="discount">시세 할인율 순</option>
+            <option value="cash">실투자금 적은 순</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="list" id="list">
+        <div class="empty"><strong>물건을 불러오는 중이에요…</strong>잠시만 기다려 주세요.</div>
+      </div>
+
+      <p class="footer-note">
+        매력점수 배점: 거래량·환금성 30 / 시세 안전마진 25 / 권리 안전도 20 / 실투자금·수익률 15 / 기일·유찰 10.<br>
+        실제 입찰 전에는 원문 공고문·매각물건명세서·등기부등본을 반드시 직접 확인해야 해요.
+      </p>
+
+      <section class="info-card" aria-labelledby="infoTitle">
+        <h2 id="infoTitle">데이터와 API 안내</h2>
+        <p>
+          <strong>무료 공식 API 조합(온비드 공매 + 국토부 아파트 매매 실거래가)으로 실데이터 연동을 확정</strong>했어요.
+          공공데이터포털에서 인증키를 발급받아 GitHub Secrets에 <strong>ONBID_API_KEY</strong>, <strong>MOLIT_API_KEY</strong>로 등록하면
+          <code>scripts/fetch_public_data.py</code>가 온비드 공매 물건과 국토부 실거래가를 받아 <code>data/properties.json</code>을 자동으로 갱신해요.
+        </p>
+        <p>
+          <strong>법원경매는 공식 무료 오픈 API가 없어요.</strong> 이 사이트의 무료 데이터는 한국자산관리공사 <strong>온비드 공매 물건</strong>과
+          <strong>국토교통부 아파트 실거래가</strong>(시세·거래량 추정)를 조합한 것이며, 법원 경매 사건 자체는 대법원 법원경매정보에서 직접 확인해야 해요.
+          유료 민간 경매 API는 이번 방향에서 제외했어요.
+        </p>
+        <p>
+          매력점수와 순수익은 입력한 가정(LTV·양도세율·예상 낙찰가율 등)에 기반한 참고치이며 투자 권유가 아니에요.
+          현재 화면의 데이터가 예시인지 실데이터인지는 위 배너로 표시돼요.
+        </p>
+        <div class="link-row">
+          <a href="https://github.com/chosun8do40-sudo/auction-radar" target="_blank" rel="noopener">GitHub 저장소</a>
+          <a href="https://github.com/chosun8do40-sudo/auction-radar#실데이터-연동" target="_blank" rel="noopener">실데이터 연동 절차 (README)</a>
+          <a href="https://github.com/chosun8do40-sudo/auction-radar/issues/new" target="_blank" rel="noopener">기준 수정 제안 (Issues)</a>
+          <a href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드 공매</a>
+          <a href="https://www.courtauction.go.kr" target="_blank" rel="noopener">대법원 법원경매정보</a>
+          <a href="https://www.data.go.kr" target="_blank" rel="noopener">공공데이터포털</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="backdrop" id="backdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div class="sheet" id="sheet" role="document">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <h2 id="sheetTitle">물건 상세</h2>
+        <p class="meta" id="sheetMeta"></p>
+      </div>
+      <button class="close-btn" id="btnClose" type="button" aria-label="닫기">×</button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const REPO_URL = 'https://github.com/chosun8do40-sudo/auction-radar';
+  const COURT_AUCTION_URL = 'https://www.courtauction.go.kr';
+  const ONBID_URL = 'https://www.onbid.co.kr';
+  const DATA_PORTAL_URL = 'https://www.data.go.kr';
+
+  // 17개 광역지자체 + 주요 시·군 앵커 좌표 (가장 가까운 앵커의 시·도를 현재 지역으로 판정)
+  const PROVINCES = [
+    { name: '경기도', anchors: [[37.2636,127.0286],[37.4449,127.1389],[37.6584,126.8320],[37.2411,127.1776],[37.5035,126.7660],[37.3219,126.8309],[37.3943,126.9568],[37.6360,127.2165],[37.1995,126.8312],[36.9921,127.1129],[37.7381,127.0337],[37.7598,126.7802],[37.3801,126.8029],[37.4294,127.2550],[37.4786,126.8641],[37.3616,126.9351],[37.5393,127.2147],[37.1498,127.0774],[37.2720,127.4350],[37.0080,127.2797],[37.6152,126.7156],[37.5943,127.1296],[37.8949,127.2003],[37.7853,127.0456],[37.2984,127.6371],[37.9036,127.0607],[37.4292,126.9876],[37.8315,127.5095],[37.4917,127.4872],[38.0966,127.0747]] },
+    { name: '서울특별시', anchors: [[37.5665,126.9780],[37.6396,127.0257],[37.5172,126.8990],[37.5145,127.1059],[37.5509,126.8495],[37.5908,127.0167],[37.4563,126.9020],[37.5796,126.9368],[37.5088,127.0631],[37.6100,126.9290]] },
+    { name: '인천광역시', anchors: [[37.4563,126.7052],[37.4738,126.6215],[37.5123,126.7212],[37.4505,126.7313],[37.4440,126.6376],[37.7470,126.4880]] },
+    { name: '부산광역시', anchors: [[35.1796,129.0756],[35.1631,129.1636],[35.1379,129.0593],[35.1040,128.9740],[35.2094,129.0100],[35.1350,129.0890],[35.2440,129.0900],[35.1450,128.9900]] },
+    { name: '대구광역시', anchors: [[35.8714,128.6014],[35.8290,128.5320],[35.8850,128.6300],[35.8570,128.6000],[35.9500,128.6000]] },
+    { name: '대전광역시', anchors: [[36.3504,127.3845],[36.3530,127.3400],[36.3280,127.4270],[36.3620,127.4580]] },
+    { name: '광주광역시', anchors: [[35.1595,126.8526],[35.1740,126.9100],[35.1320,126.9020],[35.1550,126.8100]] },
+    { name: '울산광역시', anchors: [[35.5384,129.3114],[35.5450,129.2571],[35.5830,129.3610],[35.5660,129.3300]] },
+    { name: '세종특별자치시', anchors: [[36.4800,127.2890],[36.5150,127.2500]] },
+    { name: '강원특별자치도', anchors: [[37.8822,127.7340],[37.3455,127.9325],[37.7519,128.8760],[37.5240,129.1140],[37.1640,128.9860],[37.4450,129.1680],[38.2080,128.5910],[37.6970,127.8880],[37.4910,127.9850],[37.1830,128.4630],[37.3700,128.3900],[38.1460,127.3130]] },
+    { name: '충청북도', anchors: [[36.6357,127.4917],[36.9900,127.9260],[37.1325,128.1910],[36.7850,127.5980],[36.4900,127.7300]] },
+    { name: '충청남도', anchors: [[36.8151,127.1139],[36.7898,127.0018],[36.5184,126.8000],[36.4467,127.1190],[36.7849,126.4503],[36.8896,126.6467],[36.3334,126.6127],[36.1872,127.0987],[36.0800,126.9200]] },
+    { name: '전북특별자치도', anchors: [[35.8242,127.1480],[35.9677,126.7368],[35.9483,126.9577],[35.4165,127.3903],[35.8032,126.8807],[35.5800,126.8500],[35.6500,127.2300]] },
+    { name: '전라남도', anchors: [[34.8118,126.3922],[34.9506,127.4872],[34.7604,127.6622],[35.0159,126.7108],[34.9401,127.6959],[34.8679,126.9910],[35.2800,126.7800],[34.6800,126.9000]] },
+    { name: '경상북도', anchors: [[36.0190,129.3435],[36.5684,128.7294],[36.1195,128.3446],[35.8251,128.7417],[35.8562,129.2247],[36.1398,128.1136],[36.4150,128.1600],[36.8000,128.6200],[35.9800,128.6000]] },
+    { name: '경상남도', anchors: [[35.2280,128.6810],[35.2342,128.8890],[35.1800,128.1076],[35.3350,129.0370],[34.8800,128.6210],[34.8544,128.4333],[35.0038,128.0640],[35.4100,128.0000],[35.6000,127.7000],[35.4900,128.4800]] },
+    { name: '제주특별자치도', anchors: [[33.4996,126.5312],[33.2541,126.5600],[33.4600,126.3300]] }
+  ];
+  const REGION_NAMES = PROVINCES.map(p => p.name).concat(['전국']);
+
+  const CHECKLIST = [
+    '점유 흔적 확인 (택배·유모차·우편함)',
+    '현관 도어락·샷시 상태 (리모델링 추정)',
+    '층수·일조·경사도 및 실제 뷰 확인',
+    '인근 부동산 2곳에 급매 시세·회전기간 문의',
+    '원문 공고문·등기부등본·매각물건명세서 대조'
+  ];
+
+  const DEFAULT_STATE = {
+    region: '경기도',
+    radius: 'province',
+    budget: '3000',
+    ltv: '70',
+    tax: 'short',
+    type: 'all',
+    due: 'all',
+    fail: '0',
+    vol: '0',
+    safe: 'true',
+    sort: 'score'
+  };
+  const URL_KEYS = Object.keys(DEFAULT_STATE);
+
+  /*__FALLBACK_DATA_START__*/
+  const FALLBACK_DATA = {"meta":{"is_sample":true,"updated_at":"2026-12-23T17:56:00+09:00","source_note":"구조 검증용 예시 데이터입니다. 실제 법원경매·온비드 공매 물건이 아니며 모든 수치가 시뮬레이션 값입니다. 공공데이터포털 인증키(ONBID_API_KEY, MOLIT_API_KEY)를 연결해 scripts/fetch_public_data.py를 실행하면 실데이터로 교체됩니다.","generator":"manual-sample","sample_count":24},"items":[{"id":"gg1","region":"경기도","court":"수원지법 성남지원","caseNo":"예시 2026타경10421","title":"성남 수정구 단대동 푸르지오 59㎡","addr":"경기 성남시 수정구 단대동 (예시)","type":"아파트","lat":37.4501,"lng":127.1592,"appraisal":52000,"minBid":36400,"market":49500,"estBidRatio":0.93,"fails":1,"vol":3.2,"dday":4,"rights":"clean","assumed":0,"repair":450,"eviction":150,"note":"말소기준권리 이후 권리 전부 소멸 가정. 대항력 없는 임차인.","year":2012,"units":1015},{"id":"gg2","region":"경기도","court":"수원지법","caseNo":"예시 2026타경21108","title":"수원 영통구 망포동 동수원LG 59㎡","addr":"경기 수원시 영통구 망포동 (예시)","type":"아파트","lat":37.2456,"lng":127.0567,"appraisal":39000,"minBid":27300,"market":37200,"estBidRatio":0.94,"fails":1,"vol":4.5,"dday":6,"rights":"clean","assumed":0,"repair":350,"eviction":120,"note":"대단지 실거주 회전 빠름. 권리관계 단순.","year":2001,"units":1420},{"id":"gg3","region":"경기도","court":"수원지법 평택지원","caseNo":"예시 2026타경30812","title":"평택 안중읍 현화리 주공 49㎡","addr":"경기 평택시 안중읍 (예시)","type":"아파트","lat":36.9881,"lng":126.9297,"appraisal":14500,"minBid":7105,"market":11800,"estBidRatio":0.86,"fails":2,"vol":2.6,"dday":3,"rights":"clean","assumed":0,"repair":400,"eviction":100,"note":"소액 진입 가능. 평택 서부 실수요 거래 꾸준.","year":1999,"units":890},{"id":"gg4","region":"경기도","court":"수원지법","caseNo":"예시 2026타경22914","title":"화성 병점동 느치미마을 주공 59㎡","addr":"경기 화성시 병점동 (예시)","type":"아파트","lat":37.2067,"lng":127.0332,"appraisal":28000,"minBid":19600,"market":26800,"estBidRatio":0.92,"fails":1,"vol":2.9,"dday":11,"rights":"check","assumed":0,"repair":500,"eviction":200,"note":"미납 관리비 약 180만원 확인 필요(공용부분 인수 가능).","year":2004,"units":760},{"id":"gg5","region":"경기도","court":"인천지법 부천지원","caseNo":"예시 2026타경41023","title":"부천 소사구 송내동 삼익 49㎡","addr":"경기 부천시 송내동 (예시)","type":"빌라","lat":37.4846,"lng":126.7531,"appraisal":21000,"minBid":10290,"market":16500,"estBidRatio":0.88,"fails":2,"vol":0.8,"dday":16,"rights":"risk","assumed":4500,"repair":300,"eviction":250,"note":"선순위 대항력 임차인 보증금 4,500만원 인수 위험.","year":1997,"units":18},{"id":"gg6","region":"경기도","court":"의정부지법 고양지원","caseNo":"예시 2026타경51802","title":"고양 일산동구 백석동 오피스텔 38㎡","addr":"경기 고양시 일산동구 백석동 (예시)","type":"오피스텔","lat":37.6431,"lng":126.7878,"appraisal":18000,"minBid":8820,"market":14800,"estBidRatio":0.87,"fails":2,"vol":1.9,"dday":9,"rights":"clean","assumed":0,"repair":250,"eviction":100,"note":"역세권 임대·매매 혼재. 오피스텔 취득세 4.6% 주의.","year":2005,"units":420},{"id":"gg7","region":"경기도","court":"수원지법 안산지원","caseNo":"예시 2026타경19440","title":"안산 상록구 본오동 주공 49㎡","addr":"경기 안산시 상록구 본오동 (예시)","type":"아파트","lat":37.2998,"lng":126.8632,"appraisal":19500,"minBid":9555,"market":16200,"estBidRatio":0.86,"fails":2,"vol":2.4,"dday":13,"rights":"clean","assumed":0,"repair":380,"eviction":130,"note":"유찰 2회 소액 구축. 월 2건 이상 거래.","year":1992,"units":1180},{"id":"bs1","region":"부산광역시","court":"부산지법","caseNo":"예시 2026타경61102","title":"부산 영도구 동삼동 구축아파트 59㎡","addr":"부산 영도구 동삼동 (예시)","type":"아파트","lat":35.0756,"lng":129.0764,"appraisal":14900,"minBid":7301,"market":11500,"estBidRatio":0.84,"fails":2,"vol":2.8,"dday":5,"rights":"clean","assumed":0,"repair":450,"eviction":120,"note":"영상 사례 유형(경사지·비선호 구역이나 대단지 실수요 회전).","year":1996,"units":1350},{"id":"bs2","region":"부산광역시","court":"부산지법 서부지원","caseNo":"예시 2026타경62410","title":"부산 사하구 다대동 몰운대 59㎡","addr":"부산 사하구 다대동 (예시)","type":"아파트","lat":35.0521,"lng":128.9693,"appraisal":13200,"minBid":8448,"market":12200,"estBidRatio":0.89,"fails":1,"vol":3.4,"dday":8,"rights":"clean","assumed":0,"repair":400,"eviction":100,"note":"대단지 저가 매물. 도어락·샷시 상태 임장 필수.","year":1994,"units":2100},{"id":"bs3","region":"부산광역시","court":"부산지법","caseNo":"예시 2026타경63911","title":"부산 북구 화명동 리버뷰 84㎡","addr":"부산 북구 화명동 (예시)","type":"아파트","lat":35.2351,"lng":129.0124,"appraisal":36500,"minBid":23360,"market":32800,"estBidRatio":0.91,"fails":1,"vol":3.1,"dday":19,"rights":"clean","assumed":0,"repair":450,"eviction":150,"note":"선호 학군지 인근. 매매 수요 안정적.","year":2007,"units":940},{"id":"bs4","region":"부산광역시","court":"부산지법","caseNo":"예시 2026타경65004","title":"부산 부산진구 개금동 구축 59㎡","addr":"부산 부산진구 개금동 (예시)","type":"아파트","lat":35.1544,"lng":129.0218,"appraisal":16800,"minBid":8568,"market":14000,"estBidRatio":0.85,"fails":2,"vol":2.1,"dday":2,"rights":"risk","assumed":2800,"repair":350,"eviction":180,"note":"전세보증금 일부 대항력 존재(인수 2,800만원 추정).","year":1995,"units":680},{"id":"se1","region":"서울특별시","court":"서울북부지법","caseNo":"예시 2026타경70112","title":"서울 노원구 상계동 주공 49㎡","addr":"서울 노원구 상계동 (예시)","type":"아파트","lat":37.6562,"lng":127.0642,"appraisal":49000,"minBid":31360,"market":46500,"estBidRatio":0.95,"fails":1,"vol":4.1,"dday":7,"rights":"clean","assumed":0,"repair":500,"eviction":180,"note":"환금성 최상위. 다만 수도권 LTV 규제 별도 확인 필요.","year":1989,"units":1980},{"id":"se2","region":"서울특별시","court":"서울남부지법","caseNo":"예시 2026타경71822","title":"서울 강서구 화곡동 오피스텔 29㎡","addr":"서울 강서구 화곡동 (예시)","type":"오피스텔","lat":37.5418,"lng":126.8403,"appraisal":21000,"minBid":10752,"market":15500,"estBidRatio":0.88,"fails":2,"vol":1.2,"dday":12,"rights":"risk","assumed":3500,"repair":200,"eviction":150,"note":"전세사기 의심 권리·보증금 인수 위험.","year":2017,"units":120},{"id":"ic1","region":"인천광역시","court":"인천지법","caseNo":"예시 2026타경80123","title":"인천 부평구 산곡동 현대 59㎡","addr":"인천 부평구 산곡동 (예시)","type":"아파트","lat":37.5034,"lng":126.7069,"appraisal":26500,"minBid":18550,"market":24800,"estBidRatio":0.91,"fails":1,"vol":2.7,"dday":6,"rights":"clean","assumed":0,"repair":350,"eviction":130,"note":"GTX·7호선 인근 수요 꾸준. 권리 단순.","year":1998,"units":1120},{"id":"ic2","region":"인천광역시","court":"인천지법","caseNo":"예시 2026타경81205","title":"인천 미추홀구 주안동 주공 49㎡","addr":"인천 미추홀구 주안동 (예시)","type":"아파트","lat":37.4601,"lng":126.6801,"appraisal":18500,"minBid":9065,"market":14800,"estBidRatio":0.86,"fails":2,"vol":2.2,"dday":15,"rights":"clean","assumed":0,"repair":320,"eviction":100,"note":"소액 접근성 우수. 실거래 2건/월 수준.","year":1993,"units":840},{"id":"dg1","region":"대구광역시","court":"대구지법","caseNo":"예시 2026타경90211","title":"대구 달서구 월성동 태왕 59㎡","addr":"대구 달서구 월성동 (예시)","type":"아파트","lat":35.8263,"lng":128.5284,"appraisal":21000,"minBid":10290,"market":16800,"estBidRatio":0.86,"fails":2,"vol":2.5,"dday":5,"rights":"clean","assumed":0,"repair":350,"eviction":110,"note":"대구 공급 물량 부담이 있어 보수적 매도가 산정 권장.","year":1998,"units":1020},{"id":"dj1","region":"대전광역시","court":"대전지법","caseNo":"예시 2026타경91234","title":"대전 서구 둔산동 녹원 59㎡","addr":"대전 서구 둔산동 (예시)","type":"아파트","lat":36.351,"lng":127.3789,"appraisal":32000,"minBid":22400,"market":29800,"estBidRatio":0.93,"fails":1,"vol":3.0,"dday":10,"rights":"clean","assumed":0,"repair":400,"eviction":140,"note":"학군·직주근접 우수. 낙찰 경쟁률은 다소 높음.","year":1994,"units":1280},{"id":"gj1","region":"광주광역시","court":"광주지법","caseNo":"예시 2026타경92310","title":"광주 북구 일곡동 한신 59㎡","addr":"광주 북구 일곡동 (예시)","type":"아파트","lat":35.2063,"lng":126.8992,"appraisal":16500,"minBid":8085,"market":13800,"estBidRatio":0.85,"fails":2,"vol":2.3,"dday":4,"rights":"clean","assumed":0,"repair":300,"eviction":100,"note":"소액 단타 조건 부합. 대단지 회전 양호.","year":1997,"units":910},{"id":"ul1","region":"울산광역시","court":"울산지법","caseNo":"예시 2026타경93011","title":"울산 남구 무거동 구축아파트 59㎡","addr":"울산 남구 무거동 (예시)","type":"아파트","lat":35.545,"lng":129.2571,"appraisal":22500,"minBid":11025,"market":18500,"estBidRatio":0.87,"fails":2,"vol":2.4,"dday":8,"rights":"clean","assumed":0,"repair":350,"eviction":120,"note":"직장 수요 탄탄. 권리 깨끗.","year":1999,"units":740},{"id":"gn1","region":"경상남도","court":"창원지법","caseNo":"예시 2026타경94102","title":"김해 장유동 부영 59㎡","addr":"경남 김해시 장유동 (예시)","type":"아파트","lat":35.1991,"lng":128.8075,"appraisal":15200,"minBid":9728,"market":13900,"estBidRatio":0.88,"fails":1,"vol":3.3,"dday":6,"rights":"clean","assumed":0,"repair":300,"eviction":100,"note":"소액·고거래량 대표 유형.","year":2001,"units":1640},{"id":"cn1","region":"충청남도","court":"대전지법 천안지원","caseNo":"예시 2026타경95022","title":"천안 서북구 쌍용동 주공 49㎡","addr":"충남 천안시 서북구 쌍용동 (예시)","type":"아파트","lat":36.7982,"lng":127.1219,"appraisal":12800,"minBid":6272,"market":10500,"estBidRatio":0.85,"fails":2,"vol":2.9,"dday":11,"rights":"clean","assumed":0,"repair":320,"eviction":100,"note":"실투자 1,500만 원대 가능(LTV 85% 가정).","year":1995,"units":1190},{"id":"jb1","region":"전북특별자치도","court":"전주지법","caseNo":"예시 2026타경96008","title":"전주 완산구 삼천동 구축 59㎡","addr":"전북 전주시 완산구 삼천동 (예시)","type":"아파트","lat":35.7924,"lng":127.1235,"appraisal":11800,"minBid":5782,"market":9600,"estBidRatio":0.84,"fails":2,"vol":2.2,"dday":17,"rights":"clean","assumed":0,"repair":300,"eviction":90,"note":"소액 지방 구축 표준 모델.","year":1994,"units":820},{"id":"gw1","region":"강원특별자치도","court":"춘천지법 원주지원","caseNo":"예시 2026타경97015","title":"원주 단계동 현대 59㎡","addr":"강원 원주시 단계동 (예시)","type":"아파트","lat":37.3455,"lng":127.9325,"appraisal":14200,"minBid":9088,"market":12800,"estBidRatio":0.88,"fails":1,"vol":2.0,"dday":21,"rights":"clean","assumed":0,"repair":350,"eviction":100,"note":"원주 터미널 생활권 실거래 양호.","year":1998,"units":630},{"id":"jj1","region":"제주특별자치도","court":"제주지법","caseNo":"예시 2026타경98004","title":"제주 제주시 노형동 빌라 66㎡","addr":"제주 제주시 노형동 (예시)","type":"빌라","lat":33.4857,"lng":126.4806,"appraisal":24000,"minBid":11760,"market":17500,"estBidRatio":0.87,"fails":2,"vol":0.9,"dday":14,"rights":"check","assumed":0,"repair":350,"eviction":150,"note":"위반건축물 여부 건축물대장 확인 필요.","year":2011,"units":12}]};
+  /*__FALLBACK_DATA_END__*/
+
+  const store = {
+    get(k, fallback) {
+      try { const v = localStorage.getItem(k); return v === null ? fallback : v; } catch { return fallback; }
+    },
+    set(k, v) {
+      try { localStorage.setItem(k, String(v)); } catch { /* 저장 불가 환경 무시 */ }
+    }
+  };
+
+  // Elements
+  const selRegion = document.getElementById('selRegion');
+  const selRadius = document.getElementById('selRadius');
+  const btnGeo = document.getElementById('btnGeo');
+  const btnGeoTop = document.getElementById('btnGeoTop');
+  const geoNotice = document.getElementById('geoNotice');
+  const geoNoticeText = document.getElementById('geoNoticeText');
+  const locStatus = document.getElementById('locStatus');
+  const inpBudget = document.getElementById('inpBudget');
+  const budgetPresets = document.getElementById('budgetPresets');
+  const rngLtv = document.getElementById('rngLtv');
+  const ltvVal = document.getElementById('ltvVal');
+  const selTax = document.getElementById('selTax');
+  const selType = document.getElementById('selType');
+  const selDue = document.getElementById('selDue');
+  const selFail = document.getElementById('selFail');
+  const selVol = document.getElementById('selVol');
+  const chkSafe = document.getElementById('chkSafe');
+  const selSort = document.getElementById('selSort');
+  const btnFavOnly = document.getElementById('btnFavOnly');
+  const listEl = document.getElementById('list');
+  const statCount = document.getElementById('statCount');
+  const statTop = document.getElementById('statTop');
+  const statSoon = document.getElementById('statSoon');
+  const resultHeading = document.getElementById('resultHeading');
+  const liveSummary = document.getElementById('liveSummary');
+  const backdrop = document.getElementById('backdrop');
+  const sheetTitle = document.getElementById('sheetTitle');
+  const sheetMeta = document.getElementById('sheetMeta');
+  const sheetBody = document.getElementById('sheetBody');
+  const btnClose = document.getElementById('btnClose');
+  const dataBanner = document.getElementById('dataBanner');
+  const dataBannerText = document.getElementById('dataBannerText');
+
+  // Populate provinces
+  REGION_NAMES.forEach(name => {
+    const o = document.createElement('option');
+    o.value = name;
+    o.textContent = name;
+    selRegion.appendChild(o);
+  });
+
+  let ITEMS = [];
+  let META = { is_sample: true, updated_at: null, source_note: '' };
+  let dataOrigin = 'loading'; // fetch | fallback | inline
+  let userCoord = null;
+  let favOnly = false;
+  let geoBusy = false;
+  let lastFocused = null;
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function escAttr(v) { return esc(v); }
+
+  function validOption(sel, val) {
+    if (val == null) return null;
+    return Array.from(sel.options).some(o => o.value === String(val)) ? String(val) : null;
+  }
+
+  function normalizeState(s) {
+    const out = Object.assign({}, DEFAULT_STATE);
+    out.region = REGION_NAMES.includes(s.region) ? s.region : DEFAULT_STATE.region;
+    out.radius = validOption(selRadius, s.radius) || DEFAULT_STATE.radius;
+    if (out.region === '전국') out.radius = 'all';
+    const b = Number(s.budget);
+    out.budget = (isFinite(b) && b >= 500) ? String(Math.min(99999, Math.round(b))) : DEFAULT_STATE.budget;
+    const l = Number(s.ltv);
+    out.ltv = (isFinite(l)) ? String(Math.min(90, Math.max(50, Math.round(l / 5) * 5))) : DEFAULT_STATE.ltv;
+    out.tax = validOption(selTax, s.tax) || DEFAULT_STATE.tax;
+    out.type = validOption(selType, s.type) || DEFAULT_STATE.type;
+    out.due = validOption(selDue, s.due) || DEFAULT_STATE.due;
+    out.fail = validOption(selFail, s.fail) || DEFAULT_STATE.fail;
+    out.vol = validOption(selVol, s.vol) || DEFAULT_STATE.vol;
+    out.safe = (s.safe === 'false' || s.safe === '0' || s.safe === false) ? 'false' : 'true';
+    out.sort = validOption(selSort, s.sort) || DEFAULT_STATE.sort;
+    return out;
+  }
+
+  function applyState(s) {
+    const st = normalizeState(s);
+    selRegion.value = st.region;
+    selRadius.value = st.radius;
+    inpBudget.value = st.budget;
+    rngLtv.value = st.ltv;
+    ltvVal.textContent = st.ltv + '%';
+    selTax.value = st.tax;
+    selType.value = st.type;
+    selDue.value = st.due;
+    selFail.value = st.fail;
+    selVol.value = st.vol;
+    chkSafe.checked = st.safe === 'true';
+    selSort.value = st.sort;
+    syncBudgetChips();
+  }
+
+  function currentState() {
+    return {
+      region: selRegion.value,
+      radius: selRadius.value,
+      budget: String(inpBudget.value),
+      ltv: String(rngLtv.value),
+      tax: selTax.value,
+      type: selType.value,
+      due: selDue.value,
+      fail: selFail.value,
+      vol: selVol.value,
+      safe: chkSafe.checked ? 'true' : 'false',
+      sort: selSort.value
+    };
+  }
+
+  function readUrlState() {
+    let p;
+    try { p = new URLSearchParams(location.search); } catch { return null; }
+    const out = {};
+    let any = false;
+    URL_KEYS.forEach(k => {
+      if (p.has(k)) { out[k] = p.get(k); any = true; }
+    });
+    return any ? out : null;
+  }
+
+  function readStoredState() {
+    const out = {};
+    URL_KEYS.forEach(k => {
+      const v = store.get('flt_' + k, null);
+      if (v !== null) out[k] = v;
+    });
+    return out;
+  }
+
+  function persist(opts) {
+    const withUrl = !opts || opts.url !== false;
+    const st = currentState();
+    URL_KEYS.forEach(k => store.set('flt_' + k, st[k]));
+    if (withUrl) {
+      try {
+        const p = new URLSearchParams();
+        URL_KEYS.forEach(k => p.set(k, st[k]));
+        history.replaceState(null, '', location.pathname + '?' + p.toString() + location.hash);
+      } catch { /* file:// 등에서 무시 */ }
+    }
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function nearestProvince(lat, lng) {
+    let best = PROVINCES[0], bestD = Infinity;
+    for (const p of PROVINCES) {
+      for (const a of p.anchors) {
+        const d = haversineKm(lat, lng, a[0], a[1]);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+    }
+    return best;
+  }
+
+  function getRefCenter() {
+    if (userCoord) return userCoord;
+    const p = PROVINCES.find(x => x.name === selRegion.value);
+    if (p) return { lat: p.anchors[0][0], lng: p.anchors[0][1] };
+    return { lat: 37.4138, lng: 127.5183 };
+  }
+
+  function calcMetrics(item) {
+    if (item.minBid == null || item.market == null || item.appraisal == null) return null;
+    const ltv = Number(rngLtv.value) / 100;
+    const budget = Number(inpBudget.value) || 3000;
+    const taxMode = selTax.value;
+    const estBidRatio = Number(item.estBidRatio) > 0 ? Number(item.estBidRatio) : 0.92;
+    const assumed = Number(item.assumed) || 0;
+    const repair = Number(item.repair) || 0;
+    const eviction = Number(item.eviction) || 0;
+
+    const estBid = Math.round(item.minBid / estBidRatio * 0.99);
+    const smartEstBid = Math.min(Math.round(item.market * estBidRatio), Math.round(item.appraisal * 0.95));
+    const bidPrice = Math.max(item.minBid, Math.min(smartEstBid, estBid));
+
+    const loan = Math.round(bidPrice * ltv);
+    const acqTaxRate = item.type === '오피스텔' ? 0.046 : 0.011;
+    const acqTax = Math.round(bidPrice * acqTaxRate);
+    const cashNeeded = Math.max(0, (bidPrice - loan) + assumed + acqTax + repair + eviction);
+
+    const grossGain = item.market - bidPrice - assumed - acqTax - repair - eviction;
+    const taxRate = taxMode === 'short' ? 0.77 : (taxMode === 'mid' ? 0.66 : 0.25);
+    const capGainsTax = grossGain > 0 ? Math.round(grossGain * taxRate) : 0;
+    const netProfit = grossGain - capGainsTax;
+    const roi = cashNeeded > 0 ? (netProfit / cashNeeded) * 100 : 0;
+    const discountPct = ((item.market - bidPrice) / item.market) * 100;
+
+    const vol = Number(item.vol) || 0;
+    const fails = Number(item.fails) || 0;
+
+    // 매력점수 100점
+    const sVol = vol >= 4 ? 30 : vol >= 3 ? 26 : vol >= 2 ? 21 : vol >= 1 ? 13 : 5;
+    const sMargin = discountPct >= 25 ? 25 : discountPct >= 18 ? 21 : discountPct >= 12 ? 16 : discountPct >= 7 ? 10 : 4;
+    const sRights = item.rights === 'clean' ? 20 : item.rights === 'check' ? 10 : 0;
+    let sCash = 0;
+    if (cashNeeded <= budget) sCash += 8;
+    else if (cashNeeded <= budget * 1.25) sCash += 4;
+    if (netProfit >= 1500) sCash += 7;
+    else if (netProfit >= 800) sCash += 5;
+    else if (netProfit > 0) sCash += 3;
+    const dday = item.dday == null ? null : Number(item.dday);
+    const sTiming = (dday == null ? 0 : dday <= 7 ? 5 : dday <= 14 ? 4 : dday <= 21 ? 2 : 1)
+                  + (fails >= 3 ? 5 : fails === 2 ? 5 : fails === 1 ? 3 : 1);
+
+    const score = Math.min(100, sVol + sMargin + sRights + sCash + sTiming);
+    const grade = score >= 85 ? 'S' : score >= 75 ? 'A' : score >= 65 ? 'B' : 'C';
+
+    const ref = getRefCenter();
+    const distKm = (item.lat == null || item.lng == null)
+      ? null
+      : Math.round(haversineKm(ref.lat, ref.lng, Number(item.lat), Number(item.lng)));
+
+    return {
+      bidPrice, loan, acqTax, cashNeeded, grossGain, capGainsTax, netProfit, roi,
+      discountPct, score, grade, distKm,
+      parts: { sVol, sMargin, sRights, sCash, sTiming }
+    };
+  }
+
+  function fmtMan(v) {
+    if (v == null || !isFinite(v)) return '—';
+    const abs = Math.abs(Math.round(v));
+    const sign = v < 0 ? '-' : '';
+    if (abs >= 10000) {
+      const eok = Math.floor(abs / 10000);
+      const rest = abs % 10000;
+      return rest ? `${sign}${eok}억 ${rest.toLocaleString()}만` : `${sign}${eok}억`;
+    }
+    return `${sign}${abs.toLocaleString()}만`;
+  }
+
+  function isFav(id) { return store.get('fav_' + id, 'false') === 'true'; }
+
+  function renderDataBanner() {
+    const isSample = META.is_sample !== false;
+    dataBanner.classList.toggle('live', !isSample);
+    let text = '';
+    if (isSample) {
+      text = `예시 데이터 ${ITEMS.length}건 — 공식 API 연동 전 구조 검증용 시뮬레이션 물건이에요. 실제 법원경매·온비드 공매 사건이 아니며, 무료 공식 API 조합(온비드 공매 + 국토부 아파트 실거래가) 연동 코드가 준비되어 있어요.`;
+    } else {
+      const stamp = META.updated_at ? String(META.updated_at).replace('T', ' ').slice(0, 16) : '';
+      text = `실데이터 ${ITEMS.length}건 — 온비드 공매 + 국토부 아파트 실거래가 API 기준${stamp ? ' · 최종 갱신 ' + stamp : ''}. 입찰 전 원문 공고문·등기부등본을 직접 확인하세요.`;
+    }
+    if (dataOrigin === 'fallback') {
+      text += ' (데이터 파일을 불러오지 못해 내장 예시 데이터로 표시 중)';
+    }
+    dataBannerText.textContent = text;
+  }
+
+  function render() {
+    const region = selRegion.value;
+    const radius = selRadius.value;
+    const budget = Number(inpBudget.value) || 3000;
+    const type = selType.value;
+    const due = selDue.value;
+    const failMin = Number(selFail.value);
+    const volMin = Number(selVol.value);
+    const safeOnly = chkSafe.checked;
+    const sortBy = selSort.value;
+
+    const rLabel = radius === 'province' ? '해당 도 전체' : (radius === 'all' ? '전국' : `반경 ${radius}km`);
+    resultHeading.textContent = favOnly ? '관심 물건 목록' : `${region === '전국' ? '전국' : region} · ${rLabel}`;
+
+    const rows = [];
+    for (const item of ITEMS) {
+      const m = calcMetrics(item);
+      if (!m) continue;
+      if (favOnly && !isFav(item.id)) continue;
+      if (!favOnly) {
+        if (radius === 'all' || region === '전국') {
+          // 전국 통과
+        } else if (radius === 'province') {
+          if (item.region !== region) continue;
+        } else {
+          if (m.distKm == null || m.distKm > Number(radius)) continue;
+        }
+      }
+      if (type !== 'all' && item.type !== type) continue;
+      if (due !== 'all' && (item.dday == null || Number(item.dday) > Number(due))) continue;
+      if ((Number(item.fails) || 0) < failMin) continue;
+      if ((Number(item.vol) || 0) < volMin) continue;
+      if (safeOnly && item.rights === 'risk') continue;
+      if (!favOnly && budget < 99999 && m.cashNeeded > budget * 1.35) continue;
+      rows.push({ item, m });
+    }
+
+    rows.sort((a, b) => {
+      if (sortBy === 'profit') return b.m.netProfit - a.m.netProfit;
+      if (sortBy === 'dday') return (a.item.dday == null ? 9999 : Number(a.item.dday)) - (b.item.dday == null ? 9999 : Number(b.item.dday));
+      if (sortBy === 'discount') return b.m.discountPct - a.m.discountPct;
+      if (sortBy === 'cash') return a.m.cashNeeded - b.m.cashNeeded;
+      return b.m.score - a.m.score;
+    });
+
+    statCount.innerHTML = `${rows.length}<small>건</small>`;
+    statTop.innerHTML = rows.length ? `${Math.max(...rows.map(r => r.m.score))}<small>/100</small>` : `-<small>/100</small>`;
+    const soonCount = rows.filter(r => r.item.dday != null && Number(r.item.dday) <= 7).length;
+    statSoon.innerHTML = `${soonCount}<small>건</small>`;
+    liveSummary.textContent = `조건 통과 물건 ${rows.length}건, 7일 내 기일 임박 ${soonCount}건.`;
+
+    if (!rows.length) {
+      listEl.innerHTML = `<div class="empty"><strong>조건에 맞는 물건이 없어요</strong>실투자금 한도를 올리거나 반경을 넓혀 보세요.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = rows.map(({ item, m }) => {
+      const rightTag = item.rights === 'clean'
+        ? `<span class="tag green">권리 깨끗</span>`
+        : item.rights === 'check'
+          ? `<span class="tag amber">권리 확인 필요</span>`
+          : `<span class="tag red">권리 위험</span>`;
+      const overTag = m.cashNeeded > budget && budget < 99999
+        ? `<span class="tag amber">예산 초과</span>` : '';
+      const favTag = isFav(item.id) ? `<span class="tag blue">관심</span>` : '';
+      const ddayTag = item.dday == null
+        ? `<span class="tag">기일 미정</span>`
+        : `<span class="tag">D-${esc(item.dday)}</span>`;
+      const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
+      const gradeCls = m.grade.toLowerCase();
+      const distTxt = (m.distKm != null && userCoord) ? ` · 내 위치에서 ${m.distKm}km` : '';
+      const volTxt = item.vol == null ? '—' : `${Number(item.vol).toFixed(1)}건`;
+
+      return `
+        <article class="item" data-id="${escAttr(item.id)}" tabindex="0" role="button" aria-label="${escAttr(item.title)} 상세 보기">
+          <div class="item-top">
+            <div class="item-main">
+              <div class="item-tags">
+                ${ddayTag}
+                <span class="tag">유찰 ${esc(item.fails ?? 0)}회</span>
+                <span class="tag">${esc(item.type || '기타')}</span>
+                ${rightTag}
+                ${overTag}
+                ${favTag}
+              </div>
+              <h3 class="item-title">${esc(item.title)}</h3>
+              <p class="item-addr">${esc(item.court)} · ${esc(item.addr)}${esc(distTxt)}</p>
+            </div>
+            <div class="score-box">
+              <div class="score-num ${gradeCls}">${m.score}</div>
+              <div class="score-grade">${m.grade}등급</div>
+            </div>
+          </div>
+
+          <div class="metrics">
+            <div class="m"><div class="mk">예상 실투자</div><div class="mv">${fmtMan(m.cashNeeded)}</div></div>
+            <div class="m"><div class="mk">세후 순수익</div><div class="mv ${profitCls}">${fmtMan(m.netProfit)}</div></div>
+            <div class="m"><div class="mk">시세 할인율</div><div class="mv">-${m.discountPct.toFixed(1)}%</div></div>
+            <div class="m"><div class="mk">월 거래량</div><div class="mv">${volTxt}</div></div>
+          </div>
+
+          <div class="item-foot">
+            <span>감정 ${fmtMan(item.appraisal)} → 최저 ${fmtMan(item.minBid)} · 시세 ${fmtMan(item.market)}</span>
+            <span>상세·임장 체크 보기</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function openDetail(id) {
+    const item = ITEMS.find(x => x.id === id);
+    if (!item) return;
+    const m = calcMetrics(item);
+    if (!m) return;
+    const fav = isFav(id);
+    const isSample = META.is_sample !== false;
+
+    if (!backdrop.classList.contains('open')) lastFocused = document.activeElement;
+    sheetTitle.textContent = item.title;
+    const ddayTxt = item.dday == null ? '기일 미정' : `D-${item.dday}`;
+    sheetMeta.textContent = `${item.court} · ${item.caseNo} · ${ddayTxt} (유찰 ${item.fails ?? 0}회)`;
+
+    const bars = [
+      ['거래량·환금성', m.parts.sVol, 30],
+      ['시세 안전마진', m.parts.sMargin, 25],
+      ['권리 안전도', m.parts.sRights, 20],
+      ['투자금·수익률', m.parts.sCash, 15],
+      ['기일·유찰', m.parts.sTiming, 10]
+    ];
+
+    const checksHtml = CHECKLIST.map((txt, i) => {
+      const checked = store.get(`chk_${id}_${i}`, 'false') === 'true' ? 'checked' : '';
+      return `<label class="check-item"><input type="checkbox" data-chk="${escAttr(id)}:${i}" ${checked}><span>${esc(txt)}</span></label>`;
+    }).join('');
+
+    const unitsTxt = item.units ? `${Number(item.units).toLocaleString()}세대` : '세대수 미상';
+    const yearTxt = item.year ? `준공 ${item.year}년` : '준공연도 미상';
+    const volTxt = item.vol == null ? '—' : `${Number(item.vol).toFixed(1)}건`;
+    const distLine = m.distKm != null && userCoord ? ` · 내 위치에서 ${m.distKm}km` : '';
+    const sourceLink = item.sourceUrl
+      ? `<a class="btn btn-primary" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
+      : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
+
+    sheetBody.innerHTML = `
+      <div class="subcard">
+        <h3>매력점수 ${m.score}점 (${m.grade}등급)</h3>
+        ${bars.map(([label, val, max]) => `
+          <div class="bar-row">
+            <span>${label}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${(val / max) * 100}%"></div></div>
+            <span class="bar-score">${val}/${max}</span>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="subcard">
+        <h3>보수적 자금·순수익 시뮬레이션 (LTV ${esc(rngLtv.value)}%)</h3>
+        <div class="kv-row"><span class="k">예상 낙찰가</span><span class="v">${fmtMan(m.bidPrice)}원</span></div>
+        <div class="kv-row"><span class="k">예상 대출금</span><span class="v">-${fmtMan(m.loan)}원</span></div>
+        <div class="kv-row"><span class="k">취득세·인수금·수리·명도</span><span class="v">+${fmtMan(m.acqTax + (Number(item.assumed) || 0) + (Number(item.repair) || 0) + (Number(item.eviction) || 0))}원</span></div>
+        <div class="kv-row total"><span class="k">필요 실투자금</span><span class="v">${fmtMan(m.cashNeeded)}원</span></div>
+        <div class="kv-row"><span class="k">최근 실거래 시세 (예상 매도가)</span><span class="v">${fmtMan(item.market)}원</span></div>
+        <div class="kv-row"><span class="k">예상 양도세 (선택 기준)</span><span class="v">-${fmtMan(m.capGainsTax)}원</span></div>
+        <div class="kv-row total"><span class="k">세후 예상 순수익</span><span class="v" style="color:${m.netProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtMan(m.netProfit)}원 (ROI ${m.roi.toFixed(1)}%)</span></div>
+      </div>
+
+      <div class="subcard">
+        <h3>권리·단지 메모${isSample ? ' (예시)' : ''}</h3>
+        <div style="font-size:13px;line-height:1.5">${esc(item.note)}<br><span style="color:var(--quiet)">${esc(yearTxt)} · ${esc(unitsTxt)} · 월 평균 실거래 ${esc(volTxt)}${esc(distLine)}</span></div>
+      </div>
+
+      <div class="subcard">
+        <h3>임장 체크리스트</h3>
+        ${checksHtml}
+      </div>
+
+      <div class="sheet-actions">
+        <button class="btn ${fav ? 'btn-primary' : ''}" id="btnSheetFav" type="button">${fav ? '관심 물건 해제' : '관심 물건 저장'}</button>
+        ${sourceLink}
+      </div>
+      <p class="sheet-note">${isSample
+        ? '이 물건은 화면 구조 검증용 예시 데이터예요. 실제 매물이 아닙니다.'
+        : '온비드 공매 물건과 국토부 실거래가(시세·거래량 추정)를 조합한 데이터예요. 권리관계·점유·체납은 원문 공고문과 등기부등본으로 직접 확인하세요.'}</p>
+      <div class="sheet-links">
+        <a href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">대법원 법원경매정보</a>
+        <a href="${ONBID_URL}" target="_blank" rel="noopener">온비드 공매</a>
+        <a href="${DATA_PORTAL_URL}" target="_blank" rel="noopener">공공데이터포털</a>
+        <a href="${REPO_URL}" target="_blank" rel="noopener">GitHub 저장소</a>
+      </div>
+    `;
+
+    sheetBody.querySelectorAll('input[data-chk]').forEach(el => {
+      el.addEventListener('change', () => {
+        const [iid, idx] = el.dataset.chk.split(':');
+        store.set(`chk_${iid}_${idx}`, el.checked);
+      });
+    });
+
+    document.getElementById('btnSheetFav').addEventListener('click', () => {
+      const next = !isFav(id);
+      store.set('fav_' + id, next);
+      openDetail(id);
+      render();
+    });
+
+    backdrop.classList.add('open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    btnClose.focus();
+  }
+
+  function closeDetail() {
+    if (!backdrop.classList.contains('open')) return;
+    backdrop.classList.remove('open');
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    if (lastFocused && typeof lastFocused.focus === 'function') {
+      try { lastFocused.focus(); } catch { /* ignore */ }
+    }
+    lastFocused = null;
+  }
+
+  function syncBudgetChips() {
+    const v = String(inpBudget.value);
+    budgetPresets.querySelectorAll('.chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.val === v);
+    });
+  }
+
+  // ── 위치 ─────────────────────────────────────────────
+  function showGeoNotice(text) {
+    geoNoticeText.textContent = text;
+    geoNotice.hidden = false;
+  }
+  function hideGeoNotice() {
+    geoNotice.hidden = true;
+  }
+
+  function handleGeoFail(err, initial) {
+    let msg;
+    if (err && err.code === 1) msg = '위치 권한이 허용되지 않았어요.';
+    else if (err && err.code === 3) msg = '위치 확인 시간이 초과됐어요.';
+    else if (err && err.code === 2) msg = '현재 위치를 확인할 수 없어요.';
+    else msg = '이 브라우저에서는 위치정보를 지원하지 않아요.';
+
+    if (initial) {
+      selRegion.value = '경기도';
+      selRadius.value = 'province';
+      userCoord = null;
+      locStatus.textContent = `기본값 적용: 경기도 · 해당 도 전체 (${msg})`;
+      showGeoNotice(`${msg} 기본값인 경기도 · 해당 도 전체로 표시하고 있어요.`);
+      persist({ url: false });
+      render();
+    } else {
+      locStatus.textContent = `${msg} 브라우저 주소창의 사이트 설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요.`;
+      showGeoNotice(`${msg} 위치 권한을 허용한 뒤 다시 시도하거나, 지역을 직접 골라 주세요.`);
+    }
+  }
+
+  function locate(opts) {
+    const initial = !!(opts && opts.initial);
+    if (geoBusy) return;
+    if (!('geolocation' in navigator)) {
+      handleGeoFail({ code: 0 }, initial);
+      return;
+    }
+    geoBusy = true;
+    if (!initial) locStatus.textContent = '현재 위치를 확인하고 있어요…';
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        geoBusy = false;
+        const { latitude, longitude, accuracy } = pos.coords;
+        userCoord = { lat: latitude, lng: longitude };
+        const p = nearestProvince(latitude, longitude);
+        selRegion.value = p.name;
+        selRadius.value = 'province';
+        hideGeoNotice();
+        const accTxt = isFinite(accuracy) ? ` (오차 약 ±${Math.round(accuracy)}m)` : '';
+        locStatus.textContent = `현재 위치 기준: ${p.name} · 해당 도 전체${accTxt}`;
+        persist({ url: !initial });
+        render();
+      },
+      err => {
+        geoBusy = false;
+        handleGeoFail(err, initial);
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  }
+
+  // ── 데이터 ───────────────────────────────────────────
+  function normalizeItems(rawItems) {
+    return rawItems.map((it, idx) => ({
+      id: String(it.id || `item-${idx}`),
+      region: it.region || '경기도',
+      court: it.court || '',
+      caseNo: it.caseNo || '',
+      title: it.title || '이름 없는 물건',
+      addr: it.addr || '',
+      type: it.type || '기타',
+      lat: it.lat == null ? null : Number(it.lat),
+      lng: it.lng == null ? null : Number(it.lng),
+      appraisal: it.appraisal == null ? null : Number(it.appraisal),
+      minBid: it.minBid == null ? null : Number(it.minBid),
+      market: it.market == null ? null : Number(it.market),
+      estBidRatio: it.estBidRatio == null ? 0.92 : Number(it.estBidRatio),
+      fails: it.fails == null ? 0 : Number(it.fails),
+      vol: it.vol == null ? null : Number(it.vol),
+      dday: it.dday == null ? null : Number(it.dday),
+      rights: it.rights || 'check',
+      assumed: it.assumed == null ? 0 : Number(it.assumed),
+      repair: it.repair == null ? 0 : Number(it.repair),
+      eviction: it.eviction == null ? 0 : Number(it.eviction),
+      note: it.note || '',
+      year: it.year == null ? null : Number(it.year),
+      units: it.units == null ? null : Number(it.units),
+      sourceUrl: it.sourceUrl || null
+    }));
+  }
+
+  async function loadData() {
+    let payload = null;
+    try {
+      const res = await fetch('data/properties.json', { cache: 'no-store' });
+      if (res.ok) {
+        payload = await res.json();
+        dataOrigin = 'fetch';
+      }
+    } catch { /* 아래 폴백 */ }
+
+    if (!payload || !Array.isArray(payload.items)) {
+      payload = FALLBACK_DATA;
+      dataOrigin = 'fallback';
+    }
+    if (!payload || !Array.isArray(payload.items)) {
+      ITEMS = [];
+      META = { is_sample: true, updated_at: null, source_note: '' };
+      return;
+    }
+    ITEMS = normalizeItems(payload.items);
+    META = Object.assign({ is_sample: true, updated_at: null, source_note: '' }, payload.meta || {});
+  }
+
+  // ── 이벤트 ───────────────────────────────────────────
+  function commit(opts) {
+    persist(opts);
+    render();
+  }
+
+  selRegion.addEventListener('change', () => {
+    if (selRegion.value === '전국') {
+      selRadius.value = 'all';
+    } else if (selRadius.value === 'all') {
+      selRadius.value = 'province';
+    }
+    userCoord = null;
+    hideGeoNotice();
+    const rTxt = selRadius.options[selRadius.selectedIndex].text;
+    locStatus.textContent = `선택: ${selRegion.value} · ${rTxt}`;
+    commit();
+  });
+
+  selRadius.addEventListener('change', () => commit());
+
+  btnGeo.addEventListener('click', () => locate());
+  btnGeoTop.addEventListener('click', () => locate());
+
+  inpBudget.addEventListener('input', () => {
+    syncBudgetChips();
+    commit();
+  });
+
+  budgetPresets.addEventListener('click', e => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    inpBudget.value = btn.dataset.val;
+    syncBudgetChips();
+    commit();
+  });
+
+  rngLtv.addEventListener('input', () => {
+    ltvVal.textContent = rngLtv.value + '%';
+    commit();
+  });
+
+  selTax.addEventListener('change', () => commit());
+  selType.addEventListener('change', () => commit());
+  selDue.addEventListener('change', () => commit());
+  selFail.addEventListener('change', () => commit());
+  selVol.addEventListener('change', () => commit());
+  chkSafe.addEventListener('change', () => commit());
+  selSort.addEventListener('change', () => commit());
+
+  btnFavOnly.addEventListener('click', () => {
+    favOnly = !favOnly;
+    btnFavOnly.classList.toggle('btn-primary', favOnly);
+    btnFavOnly.setAttribute('aria-pressed', favOnly ? 'true' : 'false');
+    btnFavOnly.textContent = favOnly ? '전체 보기' : '관심 물건만';
+    render();
+  });
+
+  listEl.addEventListener('click', e => {
+    const card = e.target.closest('.item');
+    if (card) openDetail(card.dataset.id);
+  });
+  listEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const card = e.target.closest('.item');
+      if (card) { e.preventDefault(); openDetail(card.dataset.id); }
+    }
+  });
+
+  btnClose.addEventListener('click', closeDetail);
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) closeDetail(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeDetail();
+    if (e.key === 'Tab' && backdrop.classList.contains('open')) {
+      // 간단한 포커스 트랩
+      const focusables = backdrop.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])');
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  // ── 시작 ─────────────────────────────────────────────
+  async function start() {
+    const urlState = readUrlState();
+    if (urlState) {
+      applyState(Object.assign({}, DEFAULT_STATE, urlState));
+      locStatus.textContent = '링크에 담긴 조건을 불러왔어요. 버튼을 누르면 현재 위치로 다시 잡아요.';
+      hideGeoNotice();
+      persist({ url: false });
+    } else {
+      applyState(Object.assign({}, DEFAULT_STATE, readStoredState()));
+      locStatus.textContent = '현재 위치를 확인하고 있어요…';
+    }
+
+    await loadData();
+    renderDataBanner();
+    render();
+
+    if (!urlState) locate({ initial: true });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
