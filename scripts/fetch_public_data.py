@@ -25,10 +25,19 @@
   python3 scripts/fetch_public_data.py --dry-run       # 수집·집계만 하고 파일은 쓰지 않음
   python3 scripts/fetch_public_data.py --check         # 인증키 설정 여부만 확인
   python3 scripts/fetch_public_data.py --self-test     # 네트워크 없이 파서·정규화 로직 자체 점검
+  python3 scripts/fetch_public_data.py --geocode-only  # 기존 data/properties.json 좌표만 보강(재수집 없음)
+
+지오코딩(주소 → lat/lng)
+  - 무료·키 불필요: OpenStreetMap Nominatim (1 req/sec 예의, User-Agent 지정, data/geocode_cache.json 캐시).
+  - 환경변수 KAKAO_REST_API_KEY 또는 VWORLD_API_KEY(VWROLD_API_KEY) 가 있으면 우선 사용한다. 없어도 Nominatim 으로 동작.
+  - 단계적 폴백: 지번/도로명 주소 → 읍면동(리면 읍면까지) → 시군구 → 시·도 대표 좌표.
+    결과 정밀도에 따라 coordBasis = address / dong / sigungu / province 로 기록한다.
+  - 인증키 값은 어떤 경우에도 출력·캐시·커밋에 남기지 않는다.
 
 참고
   - 법원 경매는 무료 공식 오픈 API가 없다. 이 스크립트는 온비드 "공매" 물건을 다루며 법원 경매 사건이 아니다.
-  - 온비드 목록 API는 좌표를 주지 않으므로 lat/lng 는 null 로 둔다(프런트의 km 반경 필터는 좌표 없는 물건을 제외).
+  - 온비드 목록 API는 좌표를 주지 않으므로 지번 주소를 지오코딩해 lat/lng 를 채운다.
+    OSM 한국 지번 데이터는 대부분 읍면동 중심으로 해석되므로 coordBasis 를 함께 저장해 정직하게 표시한다.
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
 """
 
@@ -72,6 +81,53 @@ MOLIT_URLS = (
 MOLIT_URL_STATE = {"idx": 0}
 MOLIT_NUM_ROWS = 1000
 MOLIT_MAX_PAGES = 3
+
+# ── 지오코딩 상수 (무료·키 불필요: OpenStreetMap Nominatim) ──────────────────
+DEFAULT_GEOCODE_CACHE = ROOT / "data" / "geocode_cache.json"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_USER_AGENT = "auction-radar-geocoder/1.0 (+https://github.com/chosun8do40-sudo/auction-radar)"
+NOMINATIM_MIN_INTERVAL = 1.1  # 초 · Nominatim 사용 정책(1 req/sec 이하)
+VWORLD_URL = "https://api.vworld.kr/req/address"
+KAKAO_ADDR_URL = "https://dapi.kakao.com/v2/local/search/address.json"
+GEOCODE_PROVIDERS = ("nominatim", "vworld", "kakao")
+GEOCODE_ATTRIBUTION = {
+    "nominatim": "Geocoding © OpenStreetMap contributors, ODbL 1.0",
+    "vworld": "Geocoding © VWorld (국토교통부)",
+    "kakao": "Geocoding © Kakao",
+}
+
+# 시·도 대표 좌표(최후 폴백, 도청 소재지 기준) — coordBasis: "province"
+PROVINCE_CENTERS = {
+    "서울특별시": (37.5665, 126.9780),
+    "부산광역시": (35.1796, 129.0756),
+    "대구광역시": (35.8714, 128.6014),
+    "인천광역시": (37.4563, 126.7052),
+    "광주광역시": (35.1595, 126.8526),
+    "대전광역시": (36.3504, 127.3845),
+    "울산광역시": (35.5384, 129.3114),
+    "세종특별자치시": (36.4800, 127.2870),
+    "경기도": (37.2636, 127.0286),
+    "강원특별자치도": (37.8822, 127.7340),
+    "충청북도": (36.6357, 127.4917),
+    "충청남도": (36.6012, 126.6600),
+    "전북특별자치도": (35.8242, 127.1480),
+    "전라남도": (34.8118, 126.3922),
+    "경상북도": (36.5684, 128.7294),
+    "경상남도": (35.2280, 128.6810),
+    "제주특별자치도": (33.4996, 126.5312),
+}
+
+GEOCODE_RANK = {"province": 1, "sigungu": 2, "dong": 3, "address": 4}
+NOMINATIM_ADDRESS_TYPES = {
+    "house", "building", "apartments", "residential", "commercial", "retail", "industrial",
+    "school", "university", "hospital", "hotel", "office", "amenity", "shop", "tourism", "lot",
+}
+NOMINATIM_DONG_TYPES = {
+    "quarter", "suburb", "neighbourhood", "village", "hamlet", "isolated_dwelling", "town",
+    "city_district", "borough", "administrative",
+}
+NOMINATIM_SIGUNGU_TYPES = {"city", "county", "municipality", "district"}
+NOMINATIM_PROVINCE_TYPES = {"state", "province", "region"}
 
 # 프런트엔드가 쓰는 17개 광역지자체 명칭으로 정규화
 REGION_ALIASES = {
@@ -383,6 +439,372 @@ def fetch_molit(service_key: str, lawd_codes: Iterable[str], months: int) -> lis
 
 
 # ──────────────────────────────────────────────────────────────────────────
+# 지오코딩 (주소 → lat/lng, 무료 · 키 불필요)
+# ──────────────────────────────────────────────────────────────────────────
+ADMIN_PREFIX_FIXES = {
+    "강원도": "강원특별자치도",
+    "전라북도": "전북특별자치도",
+    "제주도": "제주특별자치도",
+}
+JIBUN_RE = re.compile(r"^(?:산\s?)?\d+(?:-\d+)?$")
+
+
+def normalize_geo_addr(addr: str, region: str = "") -> str:
+    """온비드 주소 문자열을 지오코딩 질의용으로 정리. 전남광주통합특별시 → 광주광역시/전라남도."""
+    a = re.sub(r"\s+", " ", str(addr or "")).strip()
+    if not a:
+        return ""
+    toks = a.split(" ")
+    first = toks[0]
+    if first.startswith("전남광주통합") or first.startswith("전남광주"):
+        if region in ("광주광역시", "전라남도"):
+            toks[0] = region
+        else:
+            toks[0] = "광주광역시" if (len(toks) > 1 and toks[1].endswith("구")) else "전라남도"
+    elif first in ADMIN_PREFIX_FIXES:
+        toks[0] = ADMIN_PREFIX_FIXES[first]
+    return " ".join(t for t in toks if t)
+
+
+def split_addr_parts(norm_addr: str) -> tuple[str, str, str]:
+    """(시·도, 시군구, 읍면동·리) 분리."""
+    toks = [t for t in str(norm_addr or "").split(" ") if t]
+    if not toks:
+        return "", "", ""
+    if len(toks) == 1:
+        return toks[0], "", ""
+    province = toks[0]
+    rest = toks[1:]
+    dong = rest[-1] if rest else ""
+    mid = rest[:-1]
+    if len(mid) >= 2 and mid[0].endswith("시") and mid[1].endswith("구"):
+        sigungu = f"{mid[0]} {mid[1]}"
+    elif mid:
+        sigungu = mid[0]
+    else:
+        sigungu = ""
+    return province, sigungu, dong
+
+
+def extract_jibun(title: str, dong: str) -> str:
+    """물건명에서 지번(숫자 또는 '산 12-3')을 추출. 동·리 이름 뒤의 첫 지번 토큰을 쓴다."""
+    toks = re.split(r"\s+", str(title or "").strip())
+    start = 0
+    if dong:
+        for i, t in enumerate(toks):
+            if t.strip(",") == dong:
+                start = i + 1
+                break
+    for t in toks[start:start + 3]:
+        cand = t.strip(",()")
+        if JIBUN_RE.match(cand):
+            return cand.replace(" ", "")
+    return ""
+
+
+def build_geocode_candidates(item: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
+    """물건 하나에 대한 단계적 지오코딩 질의 후보 목록.
+
+    1) 도로명/지번 주소({시도} {시군구} {읍면동} {번지}) → 2) 읍면동(리면 상위 읍면도 시도)
+    → 3) 시군구 → 4) 시·도 대표 좌표. candidate['level'] 은 VWorld/Kakao 처럼
+    결과 정밀도를 스스로 구분하지 않는 제공자의 폴백 등급이다.
+
+    반환: (candidates, province)
+    """
+    region = str(item.get("region") or "").strip()
+    norm_addr = normalize_geo_addr(item.get("addr") or "", region)
+    province, sigungu, dong = split_addr_parts(norm_addr)
+    jibun = extract_jibun(item.get("title") or "", dong)
+    cands: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(query: str, min_rank: int, level: int, kind: str, check: str = "") -> None:
+        q = re.sub(r"\s+", " ", query).strip()
+        if not q or q in seen:
+            return
+        seen.add(q)
+        cands.append({"query": q, "min_rank": min_rank, "level": level, "kind": kind, "check": check})
+
+    road = str(item.get("roadAddr") or "").strip()
+    if road:
+        add(road if (not region or road.startswith(region)) else f"{region} {road}", 3, 4, "road", "")
+    if norm_addr and dong and jibun:
+        add(f"{norm_addr} {jibun}", 3, 4, "parcel", dong)
+    if norm_addr:
+        add(norm_addr, 3, 3, "parcel", dong)
+    if norm_addr and dong.endswith("리") and len(norm_addr.split(" ")) >= 3:
+        parent = " ".join(norm_addr.split(" ")[:-1])
+        add(parent, 3, 3, "parcel", parent.split(" ")[-1])
+    if province and sigungu:
+        add(f"{province} {sigungu}", 2, 2, "parcel", sigungu.split(" ")[0])
+    return cands, province
+
+
+def nominatim_precision(result: dict[str, Any]) -> str:
+    """Nominatim 결과의 행정 단계를 coordBasis 로. 건물·주소 단위만 address."""
+    at = str(result.get("addresstype") or "").lower()
+    if at in NOMINATIM_ADDRESS_TYPES:
+        return "address"
+    if at in NOMINATIM_DONG_TYPES:
+        return "dong"
+    if at in NOMINATIM_SIGUNGU_TYPES:
+        return "sigungu"
+    if at in NOMINATIM_PROVINCE_TYPES:
+        return "province"
+    cat = str(result.get("category") or "").lower()
+    typ = str(result.get("type") or "").lower()
+    if cat in ("building", "amenity", "shop", "tourism", "office", "highway") or typ in ("house", "apartments", "building"):
+        return "address"
+    return "dong"
+
+
+def _get_json(url: str, headers: dict[str, str], timeout: int = 20) -> Any:
+    req = urllib.request.Request(url, headers=headers)
+    ctx = _ssl_context()
+    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as res:
+        return json.loads(res.read().decode("utf-8", "replace"))
+
+
+_NOMINATIM_LAST_CALL = [0.0]
+
+
+def _nominatim_lookup(query: str, timeout: int = 20, min_interval: float = NOMINATIM_MIN_INTERVAL) -> dict[str, Any] | None:
+    """OSM Nominatim 검색 1건. 1 req/sec 이하로 간격을 지켜 호출한다."""
+    wait = min_interval - (time.monotonic() - _NOMINATIM_LAST_CALL[0])
+    if wait > 0:
+        time.sleep(wait)
+    _NOMINATIM_LAST_CALL[0] = time.monotonic()
+    params = {
+        "q": query, "format": "jsonv2", "limit": 1, "countrycodes": "kr",
+        "accept-language": "ko", "addressdetails": 1,
+    }
+    url = NOMINATIM_URL + "?" + urllib.parse.urlencode(params)
+    data = _get_json(url, {"User-Agent": NOMINATIM_USER_AGENT, "Accept": "application/json"}, timeout=timeout)
+    if not isinstance(data, list) or not data:
+        return None
+    r = data[0] if isinstance(data[0], dict) else {}
+    lat, lng = clean_float(r.get("lat")), clean_float(r.get("lon"))
+    if lat is None or lng is None:
+        return None
+    return {
+        "lat": round(lat, 6), "lng": round(lng, 6),
+        "precision": nominatim_precision(r),
+        "display_name": str(r.get("display_name") or "")[:200],
+        "addresstype": str(r.get("addresstype") or r.get("type") or ""),
+    }
+
+
+def _vworld_lookup(query: str, kind: str, key: str, timeout: int = 20) -> dict[str, Any] | None:
+    params = {
+        "service": "address", "request": "getcoord", "version": "2.0", "crs": "epsg:4326",
+        "type": "road" if kind == "road" else "parcel", "address": query, "format": "json", "key": key,
+    }
+    # key 가 URL 에 포함되므로 요청 URL 은 로그에 남기지 않는다.
+    data = _get_json(VWORLD_URL + "?" + urllib.parse.urlencode(params), {"Accept": "application/json"}, timeout=timeout)
+    resp = (data or {}).get("response") or {}
+    if resp.get("status") != "OK":
+        return None
+    point = (resp.get("result") or {}).get("point") or {}
+    lng, lat = clean_float(point.get("x")), clean_float(point.get("y"))
+    if lat is None or lng is None:
+        return None
+    return {
+        "lat": round(lat, 6), "lng": round(lng, 6),
+        "precision": None,  # 호출자가 질의 단계(level)로 채운다
+        "display_name": str((resp.get("result") or {}).get("text") or "")[:200],
+        "addresstype": "vworld",
+    }
+
+
+def _kakao_lookup(query: str, key: str, timeout: int = 20) -> dict[str, Any] | None:
+    url = KAKAO_ADDR_URL + "?" + urllib.parse.urlencode({"query": query, "size": 1})
+    data = _get_json(url, {"Authorization": "KakaoAK " + key, "Accept": "application/json"}, timeout=timeout)
+    docs = (data or {}).get("documents") or []
+    if not docs or not isinstance(docs[0], dict):
+        return None
+    d0 = docs[0]
+    lat, lng = clean_float(d0.get("y")), clean_float(d0.get("x"))
+    if lat is None or lng is None:
+        return None
+    atype = str(d0.get("address_type") or "")
+    addr_obj = d0.get("address") or {}
+    if "ADDR" in atype:
+        precision = "address"
+    elif addr_obj.get("region_3depth_name"):
+        precision = "dong"
+    elif addr_obj.get("region_2depth_name"):
+        precision = "sigungu"
+    else:
+        precision = "province"
+    return {
+        "lat": round(lat, 6), "lng": round(lng, 6), "precision": precision,
+        "display_name": str(d0.get("address_name") or "")[:200],
+        "addresstype": atype,
+    }
+
+
+def detect_geocode_provider() -> str:
+    if (os.environ.get("KAKAO_REST_API_KEY") or "").strip():
+        return "kakao"
+    if (os.environ.get("VWORLD_API_KEY") or os.environ.get("VWROLD_API_KEY") or "").strip():
+        return "vworld"
+    return "nominatim"
+
+
+def geocode_lookup(provider: str, query: str, kind: str, level: int) -> tuple[dict[str, Any] | None, bool]:
+    """(result, request_failed). 네트워크·서버 오류는 request_failed=True (캐시하지 않음)."""
+    try:
+        if provider == "vworld":
+            key = (os.environ.get("VWORLD_API_KEY") or os.environ.get("VWROLD_API_KEY") or "").strip()
+            res = _vworld_lookup(query, kind, key)
+            if res is not None and not res.get("precision"):
+                res["precision"] = {4: "address", 3: "dong", 2: "sigungu"}.get(level, "dong")
+            return res, False
+        if provider == "kakao":
+            key = (os.environ.get("KAKAO_REST_API_KEY") or "").strip()
+            res = _kakao_lookup(query, key)
+            if res is not None and res.get("precision") == "address" and level < 4:
+                res["precision"] = {3: "dong", 2: "sigungu"}.get(level, res["precision"])
+            return res, False
+        return _nominatim_lookup(query), False
+    except Exception as e:  # noqa: BLE001 — 키가 들어간 URL 조각은 절대 출력하지 않는다.
+        log(f"[geocode] {provider} 요청 실패({type(e).__name__}) — 다음 질의/폴백으로 넘어갑니다")
+        return None, True
+
+
+def load_geocode_cache(path: Path = DEFAULT_GEOCODE_CACHE) -> dict[str, Any]:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"version": 1, "entries": {}}
+    if not isinstance(doc, dict) or not isinstance(doc.get("entries"), dict):
+        return {"version": 1, "entries": {}}
+    return doc
+
+
+def save_geocode_cache(path: Path, cache: dict[str, Any]) -> None:
+    entries = cache.get("entries") or {}
+    doc = {
+        "version": 1,
+        "updated_at": kst_iso(),
+        "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. " + GEOCODE_ATTRIBUTION["nominatim"],
+        "providers": sorted({str(k).split(":", 1)[0] for k in entries}),
+        "entries": {k: entries[k] for k in sorted(entries)},
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def geocode_item(
+    item: dict[str, Any], cache: dict[str, Any], provider: str, refresh: bool = False, dirty: list[bool] | None = None
+) -> dict[str, Any] | None:
+    """물건 하나를 단계적 폴백으로 지오코딩. 반환 {lat,lng,coordBasis} 또는 None."""
+    region = str(item.get("region") or "").strip()
+    cands, _province = build_geocode_candidates(item)
+    for cand in cands:
+        key = f"{provider}:{cand['query']}"
+        ent = cache["entries"].get(key)
+        if ent is None or refresh:
+            res, failed = geocode_lookup(provider, cand["query"], cand["kind"], cand["level"])
+            if failed:
+                continue
+            ent = {"status": "miss"} if res is None else {"status": "ok", **res}
+            cache["entries"][key] = ent
+            if dirty is not None:
+                dirty[0] = True
+        if not isinstance(ent, dict) or ent.get("status") != "ok":
+            continue
+        precision = str(ent.get("precision") or "dong")
+        # 질의 단계보다 정교한 결과가 나와도(예: 동 이름 질의에 POI·행정복지센터가 잡힘)
+        # 그 이상으로 채택하지 않는다. 주소 단위는 지번/도로명 질의(level 4)에서만 인정.
+        level_basis = {4: "address", 3: "dong", 2: "sigungu", 1: "province"}.get(int(cand.get("level") or 3), "dong")
+        if GEOCODE_RANK.get(precision, 0) > GEOCODE_RANK.get(level_basis, 0):
+            precision = level_basis
+        if GEOCODE_RANK.get(precision, 0) < cand["min_rank"]:
+            continue
+        check = str(cand.get("check") or "")
+        disp = str(ent.get("display_name") or "")
+        if check:
+            # 엉뚱한 동명이인·다른 동 POI 방지: 요청한 이름이 결과 표시명에 있어야 채택한다.
+            if precision in ("dong", "address") and check not in disp:
+                continue
+            if precision == "sigungu" and check[:2] not in disp:
+                continue
+        lat, lng = clean_float(ent.get("lat")), clean_float(ent.get("lng"))
+        if lat is None or lng is None:
+            continue
+        return {"lat": round(lat, 6), "lng": round(lng, 6), "coordBasis": precision}
+    center = PROVINCE_CENTERS.get(region)
+    if center is not None:
+        return {"lat": center[0], "lng": center[1], "coordBasis": "province"}
+    return None
+
+
+def geocode_items(
+    items: list[dict[str, Any]],
+    cache_path: Path = DEFAULT_GEOCODE_CACHE,
+    provider: str | None = None,
+    refresh: bool = False,
+    save: bool = True,
+) -> dict[str, Any]:
+    """items 를 제자리에서 지오코딩하고 요약(counts)을 돌려준다."""
+    provider = provider or detect_geocode_provider()
+    cache = load_geocode_cache(cache_path)
+    before = len(cache["entries"])
+    dirty = [False]
+    breakdown = {k: 0 for k in ("address", "dong", "sigungu", "province")}
+    geocoded = 0
+    for it in items:
+        res = geocode_item(it, cache, provider, refresh=refresh, dirty=dirty)
+        if res is None:
+            it["lat"], it["lng"], it["coordBasis"] = None, None, None
+            continue
+        it["lat"], it["lng"], it["coordBasis"] = res["lat"], res["lng"], res["coordBasis"]
+        geocoded += 1
+        breakdown[res["coordBasis"]] = breakdown.get(res["coordBasis"], 0) + 1
+    if save and dirty[0]:
+        save_geocode_cache(cache_path, cache)
+    return {
+        "geocoded": geocoded,
+        "total": len(items),
+        "breakdown": breakdown,
+        "provider": provider,
+        "queries_added": max(0, len(cache["entries"]) - before),
+        "cache_path": str(cache_path),
+    }
+
+
+PROVIDER_LABELS = {"nominatim": "OpenStreetMap Nominatim", "vworld": "VWorld", "kakao": "Kakao 주소검색"}
+
+
+def apply_geocode_meta(doc: dict[str, Any], summary: dict[str, Any]) -> None:
+    meta = doc.setdefault("meta", {})
+    meta["geocoded_count"] = summary["geocoded"]
+    meta["geocoded_breakdown"] = summary["breakdown"]
+    meta["geocode_source"] = summary["provider"]
+    meta["geocode_attribution"] = GEOCODE_ATTRIBUTION.get(summary["provider"], "")
+    srcs = list(meta.get("sources") or [])
+    tag = f"geocode:{summary['provider']}"
+    if tag not in srcs:
+        srcs.append(tag)
+    meta["sources"] = srcs
+    note = str(meta.get("source_note") or "")
+    if "coordBasis" not in note:
+        label = PROVIDER_LABELS.get(summary["provider"], summary["provider"])
+        coord_note = (
+            f"좌표는 지번 주소를 {label} 지오코딩으로 부여({summary['geocoded']}/{summary['total']}건, "
+            "지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 해석 기준을 기록)."
+        )
+        note = note.replace("좌표 미제공으로 km 반경 필터는 도·전국 필터를 사용.", coord_note)
+        note = note.replace("좌표 미제공.", coord_note)
+        if "coordBasis" not in note:
+            note = (note + " " + coord_note).strip()
+        meta["source_note"] = note
+
+
+# ──────────────────────────────────────────────────────────────────────────
 # 정규화·매칭
 # ──────────────────────────────────────────────────────────────────────────
 def _norm_name(s: str) -> str:
@@ -616,8 +1038,9 @@ def build_record(
         "title": ob.title,
         "addr": ob.addr,
         "type": ob.type,
-        "lat": None,  # 온비드 목록 API는 좌표 미제공
+        "lat": None,  # 온비드 목록 API는 좌표 미제공 → 지오코딩 모듈이 채운다
         "lng": None,
+        "coordBasis": None,  # address / dong / sigungu / province (지오코딩 해석 기준)
         "appraisal": ob.appraisal_man,
         "minBid": ob.min_bid_man,
         "market": market,
@@ -782,13 +1205,14 @@ def build_document(
         source_note = (
             "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. "
             "법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. "
-            "좌표 미제공으로 km 반경 필터는 도·전국 필터를 사용. 권리관계는 공고문·등기부등본 확인 필요."
+            "좌표는 지번 주소를 지오코딩해 부여하며(지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 기준 기록), "
+            "반경 km 필터는 이 좌표를 기준으로 동작. 권리관계는 공고문·등기부등본 확인 필요."
         )
     else:
         source_note = (
             "실시간 온비드(한국자산관리공사) 부동산 공매 물건목록 기반(매각·입찰 예정/진행, 수의계약 불가). "
             "국토교통부 아파트 실거래가 API는 아직 연결 전이라 시세·거래량(vol)은 null 이며, 화면에서 감정가 기준으로 대체 표시한다. "
-            "법원 경매가 아닌 공매 물건. 좌표 미제공. 권리관계는 공고문·등기부등본 확인 필요."
+            "법원 경매가 아닌 공매 물건. 좌표는 지번 주소를 지오코딩해 부여하며 coordBasis에 기준 기록. 권리관계는 공고문·등기부등본 확인 필요."
         )
     return {
         "meta": {
@@ -988,9 +1412,80 @@ def self_test() -> int:
     doc = build_document(items2, counts2, months=2, molit_linked=False)
     assert doc["meta"]["is_sample"] is False and doc["meta"]["molit_linked"] is False
     assert doc["meta"]["source_label"] == "실시간 온비드 공매 연동 · 실거래가 API 연결 대기"
+    assert items2[0].get("coordBasis") is None
     json.dumps(doc, ensure_ascii=False)  # 직렬화 가능
 
-    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 매칭·온비드 단독 모드 검증 통과")
+    # 5) 지오코딩: 주소 정리·후보 단계·정밀도 판정·캐시 재사용·시도 폴백 (오프라인 fake)
+    import tempfile  # noqa: PLC0415
+
+    assert normalize_geo_addr("전남광주통합특별시 광산구 쌍암동", "광주광역시") == "광주광역시 광산구 쌍암동"
+    assert normalize_geo_addr("전남광주통합특별시 광양시 광양읍", "전라남도") == "전라남도 광양시 광양읍"
+    assert normalize_geo_addr("강원도 평창군 대화면", "강원특별자치도") == "강원특별자치도 평창군 대화면"
+    assert split_addr_parts("경기도 성남시 중원구 성남동") == ("경기도", "성남시 중원구", "성남동")
+    assert split_addr_parts("충청남도 천안시 서북구 입장면 하장리") == ("충청남도", "천안시 서북구", "하장리")
+    assert extract_jibun("경기도 남양주시 다산동 6192-1 힐스테이트지금디포레 제8층 제8023호", "다산동") == "6192-1"
+    assert extract_jibun("울산광역시 중구 반구동 222-10, 222-9", "반구동") == "222-10"
+    cands, prov = build_geocode_candidates(
+        {"region": "경기도", "addr": "경기도 남양주시 다산동",
+         "title": "경기도 남양주시 다산동 6192-1 힐스테이트지금디포레 제8층 제8023호"}
+    )
+    assert prov == "경기도" and cands[0]["query"] == "경기도 남양주시 다산동 6192-1"
+    assert cands[-1]["query"] == "경기도 남양주시" and cands[-1]["min_rank"] == 2
+    ri_cands, _ = build_geocode_candidates(
+        {"region": "경기도", "addr": "경기도 포천시 신북면 기지리",
+         "title": "경기도 포천시 신북면 기지리 101-3 포천윤중후레쉬빌아파트 제106동 제2층 제203호"}
+    )
+    assert any(c["query"] == "경기도 포천시 신북면" for c in ri_cands), ri_cands
+    assert nominatim_precision({"addresstype": "quarter"}) == "dong"
+    assert nominatim_precision({"addresstype": "town"}) == "dong"
+    assert nominatim_precision({"addresstype": "house"}) == "address"
+    assert nominatim_precision({"addresstype": "city"}) == "sigungu"
+    assert nominatim_precision({"addresstype": "state"}) == "province"
+
+    fake_calls: list[str] = []
+
+    def fake_lookup(provider: str, query: str, kind: str, level: int):
+        fake_calls.append(query)
+        if query.startswith("경기도 남양주시 다산동 6192-1"):
+            # OSM 지번 데이터는 읍면동 중심으로 해석될 수 있다 → dong 으로 정직하게 기록
+            return {"lat": 37.6123, "lng": 127.1598, "precision": "dong",
+                    "display_name": "다산동, 남양주시, 경기도, 대한민국", "addresstype": "quarter"}, False
+        return None, False
+
+    real_lookup = globals()["geocode_lookup"]
+    globals()["geocode_lookup"] = fake_lookup
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            cache_path = Path(td) / "geocode_cache.json"
+            g_items = [
+                {"region": "경기도", "addr": "경기도 남양주시 다산동",
+                 "title": "경기도 남양주시 다산동 6192-1 힐스테이트지금디포레 제8층 제8023호"},
+                {"region": "제주특별자치도", "addr": "제주특별자치도 제주시 없는동", "title": "제주특별자치도 제주시 없는동 1"},
+            ]
+            s1 = geocode_items(g_items, cache_path=cache_path, provider="nominatim")
+            assert s1["geocoded"] == 2, s1
+            assert g_items[0]["lat"] == 37.6123 and g_items[0]["coordBasis"] == "dong", g_items[0]
+            assert g_items[1]["coordBasis"] == "province" and g_items[1]["lat"] == PROVINCE_CENTERS["제주특별자치도"][0], g_items[1]
+            assert s1["breakdown"]["dong"] == 1 and s1["breakdown"]["province"] == 1, s1
+            assert cache_path.exists()
+            cache_doc = json.loads(cache_path.read_text(encoding="utf-8"))
+            assert cache_doc["providers"] == ["nominatim"]
+            n_calls = len(fake_calls)
+            g_items[0]["lat"] = g_items[0]["lng"] = g_items[0]["coordBasis"] = None
+            g_items[1]["lat"] = g_items[1]["lng"] = g_items[1]["coordBasis"] = None
+            s2 = geocode_items(g_items, cache_path=cache_path, provider="nominatim")
+            assert s2["queries_added"] == 0 and len(fake_calls) == n_calls, (s2, fake_calls)
+            assert g_items[0]["coordBasis"] == "dong" and g_items[1]["coordBasis"] == "province"
+            doc_geo = build_document(g_items, counts2, months=2, molit_linked=False)
+            apply_geocode_meta(doc_geo, s2)
+            assert doc_geo["meta"]["geocoded_count"] == 2
+            assert doc_geo["meta"]["geocoded_breakdown"] == {"address": 0, "dong": 1, "sigungu": 0, "province": 1}
+            assert "coordBasis" in doc_geo["meta"]["source_note"]
+            assert "geocode:nominatim" in doc_geo["meta"]["sources"]
+    finally:
+        globals()["geocode_lookup"] = real_lookup
+
+    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 매칭·온비드 단독 모드·지오코딩 검증 통과")
     print(json.dumps(apt, ensure_ascii=False, indent=2))
     return 0
 
@@ -998,6 +1493,36 @@ def self_test() -> int:
 # ──────────────────────────────────────────────────────────────────────────
 # main
 # ──────────────────────────────────────────────────────────────────────────
+def geocode_only(args: argparse.Namespace) -> int:
+    """기존 properties.json 의 물건 좌표만 보강(온비드·국토부 재수집 없음)."""
+    path: Path = args.out
+    if not path.exists():
+        print(f"[오류] {path} 파일이 없습니다.", file=sys.stderr)
+        return 1
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    items = doc.get("items")
+    if not isinstance(items, list) or not items:
+        print("[오류] items 가 비어 있어 지오코딩할 물건이 없습니다.", file=sys.stderr)
+        return 1
+    provider = detect_geocode_provider()
+    log(f"[geocode] 기존 {len(items)}건 지오코딩 시작 — 제공자 {provider} · 캐시 {args.geocode_cache.name}")
+    summary = geocode_items(items, cache_path=args.geocode_cache, refresh=args.refresh_geocode)
+    apply_geocode_meta(doc, summary)
+    b = summary["breakdown"]
+    log(
+        f"[geocode] 완료 {summary['geocoded']}/{summary['total']}건 · "
+        f"address={b['address']} dong={b['dong']} sigungu={b['sigungu']} province={b['province']} · "
+        f"신규 질의 {summary['queries_added']}건"
+    )
+    if args.dry_run:
+        print(json.dumps({"meta": doc["meta"], "sample_items": items[:2]}, ensure_ascii=False, indent=2))
+        print("[dry-run] 파일 미기록")
+        return 0
+    write_json_atomic(path, doc)
+    print(f"[완료] {path} 지오코딩 반영 — {summary['geocoded']}/{summary['total']}건")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="온비드 공매 (+ 국토부 아파트 실거래가) → data/properties.json")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="출력 경로 (기본 data/properties.json)")
@@ -1006,6 +1531,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-per-region", type=int, default=8, help="시·도별 최대 물건 수 (기본 8)")
     ap.add_argument("--onbid-pages", type=int, default=14, help="온비드 목록 페이지 수(페이지당 1000건, 기본 14)")
     ap.add_argument("--onbid-raw-json", type=Path, default=None, help="(개발용) 이미 받아 둔 온비드 원본 JSON 파일 재사용")
+    ap.add_argument("--geocode-cache", type=Path, default=DEFAULT_GEOCODE_CACHE, help="지오코딩 캐시 파일 (기본 data/geocode_cache.json)")
+    ap.add_argument("--geocode-only", action="store_true", help="기존 --out 파일의 좌표만 지오코딩해 보강(온비드·국토부 재수집 없음)")
+    ap.add_argument("--no-geocode", action="store_true", help="좌표 지오코딩을 건너뜀")
+    ap.add_argument("--refresh-geocode", action="store_true", help="캐시를 무시하고 다시 지오코딩")
     ap.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 결과 요약만 출력")
     ap.add_argument("--check", action="store_true", help="인증키 설정 여부만 확인")
     ap.add_argument("--self-test", action="store_true", help="네트워크 없이 파서·정규화 로직 점검")
@@ -1014,11 +1543,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_test:
         return self_test()
 
+    if args.geocode_only:
+        return geocode_only(args)
+
     onbid_key = (os.environ.get("ONBID_API_KEY") or "").strip()
     molit_key = (os.environ.get("MOLIT_API_KEY") or "").strip()
 
     if args.check:
         print(f"ONBID_API_KEY: {'설정됨' if onbid_key else '없음'} · MOLIT_API_KEY: {'설정됨' if molit_key else '없음(시세·거래량 미산출 모드로 동작)'}")
+        print(f"지오코딩 제공자: {detect_geocode_provider()} (KAKAO_REST_API_KEY/VWORLD_API_KEY 없으면 무료 Nominatim) · 캐시: {args.geocode_cache}")
         return 0
 
     if not onbid_key:
@@ -1071,6 +1604,18 @@ def main(argv: list[str] | None = None) -> int:
 
     endpoint = MOLIT_URLS[MOLIT_URL_STATE["idx"]] if molit_linked else ""
     doc = build_document(items, counts, args.months, molit_linked, molit_endpoint=endpoint)
+    if args.no_geocode:
+        log("[4/4] 지오코딩 건너뜀 (--no-geocode)")
+    else:
+        log(f"[4/4] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()}")
+        summary = geocode_items(items, cache_path=args.geocode_cache, refresh=args.refresh_geocode)
+        apply_geocode_meta(doc, summary)
+        b = summary["breakdown"]
+        log(
+            f"      지오코딩 {summary['geocoded']}/{summary['total']}건 · "
+            f"address={b['address']} dong={b['dong']} sigungu={b['sigungu']} province={b['province']} · "
+            f"신규 질의 {summary['queries_added']}건"
+        )
     if args.dry_run:
         print(json.dumps({"meta": doc["meta"], "sample_items": items[:3]}, ensure_ascii=False, indent=2))
         print(f"[dry-run] {len(items)}건 생성 예정 (파일 미기록)")

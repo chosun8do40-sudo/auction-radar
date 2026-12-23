@@ -3,12 +3,13 @@
     "is_sample": false,
     "molit_linked": true,
     "updated_at": "2026-12-23T18:18:16+09:00",
-    "source_note": "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. 법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. 좌표 미제공으로 km 반경 필터는 도·전국 필터를 사용. 권리관계는 공고문·등기부등본 확인 필요.",
+    "source_note": "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. 법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. 좌표는 지번 주소를 OpenStreetMap Nominatim 지오코딩으로 부여(60/60건, 지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 해석 기준을 기록). 권리관계는 공고문·등기부등본 확인 필요.",
     "source_label": "온비드 공매 + 국토부 아파트 실거래가 연동",
     "generator": "scripts/fetch_public_data.py",
     "sources": [
       "onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2",
-      "molit:https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
+      "molit:https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
+      "geocode:nominatim"
     ],
     "assumptions": {
       "est_bid_ratio": 0.92,
@@ -31,7 +32,16 @@
       "regions": 16,
       "onbid_raw_total": 14000
     },
-    "sample_count": 0
+    "sample_count": 0,
+    "geocoded_count": 60,
+    "geocoded_breakdown": {
+      "address": 0,
+      "dong": 59,
+      "sigungu": 1,
+      "province": 0
+    },
+    "geocode_source": "nominatim",
+    "geocode_attribution": "Geocoding © OpenStreetMap contributors, ODbL 1.0"
   },
   "items": [
     {
@@ -42,8 +52,8 @@
       "title": "경기도 남양주시 다산동 6192-1 힐스테이트지금디포레 주건축물제1동 제8층 제8023호",
       "addr": "경기도 남양주시 다산동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.612259,
+      "lng": 127.159828,
       "appraisal": 29500,
       "minBid": 295,
       "market": null,
@@ -59,7 +69,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 1% · 유찰 12회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999575&onbidPbancNo=907401&pbctNo=10105179&pbctCdtnNo=6223778"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999575&onbidPbancNo=907401&pbctNo=10105179&pbctCdtnNo=6223778",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-06615-001-6240945",
@@ -69,8 +80,8 @@
       "title": "서울특별시 강동구 길동 413-37 외 2필지 아스테르오피스텔 제2층 제202호",
       "addr": "서울특별시 강동구 길동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.539831,
+      "lng": 127.146611,
       "appraisal": 14700,
       "minBid": 294,
       "market": null,
@@ -86,7 +97,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 2% · 유찰 12회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2007564&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240945"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2007564&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240945",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-06090-001-6240943",
@@ -96,8 +108,8 @@
       "title": "경기도 성남시 중원구 성남동 4933 외 1필지 성남아리스타 제4층 제448호",
       "addr": "경기도 성남시 중원구 성남동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.43068,
+      "lng": 127.13358,
       "appraisal": 19900,
       "minBid": 398,
       "market": null,
@@ -113,7 +125,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 2% · 유찰 12회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004660&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240943"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004660&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240943",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-09328-001-6240937",
@@ -123,8 +136,8 @@
       "title": "경기도 광주시 목현동 84-4 제2층 203호",
       "addr": "경기도 광주시 목현동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 37.43321,
+      "lng": 127.21611,
       "appraisal": 12700,
       "minBid": 254,
       "market": null,
@@ -140,7 +153,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 2% · 유찰 12회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240937"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240937",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-06872-001-6222405",
@@ -150,8 +164,8 @@
       "title": "대전광역시 대덕구 비래동 128-18 태종빌라 제나동 제3층 제301호",
       "addr": "대전광역시 대덕구 비래동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 36.36142,
+      "lng": 127.454442,
       "appraisal": 6400,
       "minBid": 128,
       "market": null,
@@ -167,7 +181,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 2% · 유찰 13회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10105159&pbctCdtnNo=6222405"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10105159&pbctCdtnNo=6222405",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2023-05189-012-6297294",
@@ -177,8 +192,8 @@
       "title": "서울특별시 중랑구 망우동 400-14 힐탑2 제2층 제201호",
       "addr": "서울특별시 중랑구 망우동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 37.60178,
+      "lng": 127.1054,
       "appraisal": 9500,
       "minBid": 285,
       "market": null,
@@ -194,7 +209,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 3% · 유찰 14회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004922&onbidPbancNo=915759&pbctNo=10109281&pbctCdtnNo=6297294"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004922&onbidPbancNo=915759&pbctNo=10109281&pbctCdtnNo=6297294",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-04540-001-6244079",
@@ -204,8 +220,8 @@
       "title": "서울특별시 구로구 구로동 97 로제리움2차 제8층 제812호",
       "addr": "서울특별시 구로구 구로동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.494585,
+      "lng": 126.884548,
       "appraisal": 12400,
       "minBid": 372,
       "market": null,
@@ -221,7 +237,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 3% · 유찰 10회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999704&onbidPbancNo=909295&pbctNo=10105313&pbctCdtnNo=6244079"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999704&onbidPbancNo=909295&pbctNo=10105313&pbctCdtnNo=6244079",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-09328-001-6240921",
@@ -231,8 +248,8 @@
       "title": "경기도 광주시 목현동 84-4 제2층 203호",
       "addr": "경기도 광주시 목현동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 37.43321,
+      "lng": 127.21611,
       "appraisal": 12700,
       "minBid": 381,
       "market": null,
@@ -248,7 +265,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 3% · 유찰 10회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10105179&pbctCdtnNo=6240921"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10105179&pbctCdtnNo=6240921",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-06872-001-6222378",
@@ -258,8 +276,8 @@
       "title": "대전광역시 대덕구 비래동 128-18 태종빌라 제나동 제3층 제301호",
       "addr": "대전광역시 대덕구 비래동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 36.36142,
+      "lng": 127.454442,
       "appraisal": 6400,
       "minBid": 192,
       "market": null,
@@ -275,7 +293,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 3% · 유찰 13회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10101478&pbctCdtnNo=6222378"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10101478&pbctCdtnNo=6222378",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-05505-004-6296523",
@@ -285,8 +304,8 @@
       "title": "전북특별자치도 전주시 완산구 중화산동2가 707-8 신동아장미연립주택 제5층 제508호",
       "addr": "전북특별자치도 전주시 완산구 중화산동2가",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.817383,
+      "lng": 127.122649,
       "appraisal": 3500,
       "minBid": 245,
       "market": null,
@@ -302,7 +321,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 7% · 유찰 10회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004229&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296523"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004229&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296523",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-01266-011-6259157",
@@ -312,8 +332,8 @@
       "title": "대전광역시 유성구 봉명동 612-2 봉명정한드리미아 제3층 제303호",
       "addr": "대전광역시 유성구 봉명동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.353728,
+      "lng": 127.344977,
       "appraisal": 6100,
       "minBid": 610,
       "market": 8434,
@@ -329,7 +349,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 3회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 26.5㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2012,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2008617&onbidPbancNo=911254&pbctNo=10109235&pbctCdtnNo=6259157"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2008617&onbidPbancNo=911254&pbctNo=10109235&pbctCdtnNo=6259157",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-09283-001-6296402",
@@ -339,8 +360,8 @@
       "title": "부산광역시 부산진구 부전동 98-10 진효파크빌오피스텔 제6층 제607호",
       "addr": "부산광역시 부산진구 부전동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.156999,
+      "lng": 129.058582,
       "appraisal": 4200,
       "minBid": 420,
       "market": null,
@@ -356,7 +377,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 6회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2011170&onbidPbancNo=915632&pbctNo=10109263&pbctCdtnNo=6296402"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2011170&onbidPbancNo=915632&pbctNo=10109263&pbctCdtnNo=6296402",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-09567-001-6225044",
@@ -366,8 +388,8 @@
       "title": "울산광역시 남구 신정동 1874 동문아뮤티 제4층 제416호",
       "addr": "울산광역시 남구 신정동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.53487,
+      "lng": 129.31199,
       "appraisal": 12300,
       "minBid": 1230,
       "market": 22996,
@@ -383,7 +405,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 62.9㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2009,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2015384&onbidPbancNo=907420&pbctNo=10105246&pbctCdtnNo=6225044"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2015384&onbidPbancNo=907420&pbctNo=10105246&pbctCdtnNo=6225044",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-13637-001-6224625",
@@ -393,8 +416,8 @@
       "title": "인천광역시 영종구 운서동 3050-2 금광리치아노골드 제3층 제318호",
       "addr": "인천광역시 영종구 운서동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.48447,
+      "lng": 126.48626,
       "appraisal": 19700,
       "minBid": 1970,
       "market": null,
@@ -410,7 +433,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037112&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224625"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037112&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224625",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2023-03690-006-6226019",
@@ -420,8 +444,8 @@
       "title": "전남광주통합특별시 광산구 쌍암동 694-74 윤진리안채 제4층 제402호",
       "addr": "전남광주통합특별시 광산구 쌍암동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.218179,
+      "lng": 126.849149,
       "appraisal": 8300,
       "minBid": 830,
       "market": null,
@@ -437,7 +461,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226019"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226019",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-13637-002-6224626",
@@ -447,8 +472,8 @@
       "title": "인천광역시 영종구 운서동 3050-2 금광리치아노골드 제4층 제417호",
       "addr": "인천광역시 영종구 운서동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.48447,
+      "lng": 126.48626,
       "appraisal": 19700,
       "minBid": 1970,
       "market": null,
@@ -464,7 +489,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037439&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224626"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037439&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224626",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-03237-001-6296727",
@@ -474,8 +500,8 @@
       "title": "경상남도 밀양시 삼랑진읍 검세리 814-70 내송 제2동 제2층 제205호",
       "addr": "경상남도 밀양시 삼랑진읍",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.42599,
+      "lng": 128.83679,
       "appraisal": 5100,
       "minBid": 510,
       "market": null,
@@ -491,7 +517,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 7회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1998269&onbidPbancNo=915670&pbctNo=10105174&pbctCdtnNo=6296727"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1998269&onbidPbancNo=915670&pbctNo=10105174&pbctCdtnNo=6296727",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-00566-001-6208443",
@@ -501,8 +528,8 @@
       "title": "전남광주통합특별시 광양시 광양읍 칠성리 89-5 칠성아파트 제105동 제5층 제503호",
       "addr": "전남광주통합특별시 광양시 광양읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 34.97459,
+      "lng": 127.588891,
       "appraisal": 5500,
       "minBid": 550,
       "market": null,
@@ -518,7 +545,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208443"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208443",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-11719-001-6205290",
@@ -528,8 +556,8 @@
       "title": "울산광역시 중구 남외동 385-3 외 3필지 선우시장 선화아파트 제6층 제601호",
       "addr": "울산광역시 중구 남외동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.5686,
+      "lng": 129.34695,
       "appraisal": 29500,
       "minBid": 2950,
       "market": null,
@@ -545,7 +573,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2030266&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205290"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2030266&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205290",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-15372-001-6205306",
@@ -555,8 +584,8 @@
       "title": "부산광역시 해운대구 중동 236 외 1필지 주건축물제1동 제6층 제601호",
       "addr": "부산광역시 해운대구 중동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.163502,
+      "lng": 129.17447,
       "appraisal": 68600,
       "minBid": 6860,
       "market": null,
@@ -572,7 +601,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042920&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205306"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042920&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205306",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-03826-005-6207584",
@@ -582,8 +612,8 @@
       "title": "인천광역시 남동구 구월동 1109-5 외 1필지 해비치 제4층 제401호",
       "addr": "인천광역시 남동구 구월동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 37.449345,
+      "lng": 126.708084,
       "appraisal": 14800,
       "minBid": 1480,
       "market": null,
@@ -599,7 +629,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1935450&onbidPbancNo=905847&pbctNo=10101531&pbctCdtnNo=6207584"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1935450&onbidPbancNo=905847&pbctNo=10101531&pbctCdtnNo=6207584",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-16044-001-6205313",
@@ -609,8 +640,8 @@
       "title": "부산광역시 해운대구 반송동 250-1157 외 2필지 휘성빌라 제401호",
       "addr": "부산광역시 해운대구 반송동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.226442,
+      "lng": 129.14787,
       "appraisal": 9000,
       "minBid": 900,
       "market": null,
@@ -626,7 +657,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042201&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205313"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042201&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205313",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-15604-001-6221770",
@@ -636,8 +668,8 @@
       "title": "전북특별자치도 전주시 덕진구 송천동1가 108 외 1필지 광진한솔아파트 제10층 제1008호",
       "addr": "전북특별자치도 전주시 덕진구 송천동1가",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.858357,
+      "lng": 127.126752,
       "appraisal": 15600,
       "minBid": 1560,
       "market": 14192,
@@ -653,7 +685,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 3회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 85.0㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 1994,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1942517&onbidPbancNo=907354&pbctNo=10101457&pbctCdtnNo=6221770"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1942517&onbidPbancNo=907354&pbctNo=10101457&pbctCdtnNo=6221770",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-05512-001-6333242",
@@ -663,8 +696,8 @@
       "title": "경상북도 성주군 초전면 대장리 387-2 (토지,건물)",
       "addr": "경상북도 성주군 초전면",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.99147,
+      "lng": 128.25212,
       "appraisal": 2973,
       "minBid": 297,
       "market": null,
@@ -680,7 +713,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 9회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004895&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333242"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004895&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333242",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-11801-006-6226068",
@@ -690,8 +724,8 @@
       "title": "전남광주통합특별시 영광군 염산면 두우리 759-1 (토지), 754-5외 1필지(건물)",
       "addr": "전남광주통합특별시 영광군 염산면",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.274677,
+      "lng": 126.504198,
       "appraisal": 8404,
       "minBid": 840,
       "market": null,
@@ -707,7 +741,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2040737&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226068"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2040737&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226068",
+      "coordBasis": "sigungu"
     },
     {
       "id": "onbid-2026-02412-003-6208449",
@@ -717,8 +752,8 @@
       "title": "전남광주통합특별시 동구 학동 622-5 (토지), 622-5(건물)",
       "addr": "전남광주통합특별시 동구 학동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.136278,
+      "lng": 126.926171,
       "appraisal": 7919,
       "minBid": 792,
       "market": null,
@@ -734,7 +769,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026374&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208449"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026374&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208449",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-10541-001-6332283",
@@ -744,8 +780,8 @@
       "title": "충청북도 청주시 청원구 내수읍 초정리 143-1",
       "addr": "충청북도 청주시 청원구 내수읍",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 36.723949,
+      "lng": 127.535471,
       "appraisal": 2464,
       "minBid": 246,
       "market": null,
@@ -761,7 +797,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 9회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2018636&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332283"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2018636&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332283",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2022-0700-032304-6256713",
@@ -771,8 +808,8 @@
       "title": "대구광역시 동구 신암동 259-7 외 1필지 라임오피스텔 404호 오피스텔",
       "addr": "대구광역시 동구 신암동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.88399,
+      "lng": 128.62359,
       "appraisal": 14700,
       "minBid": 2800,
       "market": null,
@@ -788,7 +825,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 19% · 유찰 44회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608282&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256713"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608282&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256713",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2022-0700-032302-6256715",
@@ -798,8 +836,8 @@
       "title": "대구광역시 동구 신암동 259-7 외 1필지 라임오피스텔 1307호 오피스텔",
       "addr": "대구광역시 동구 신암동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.88399,
+      "lng": 128.62359,
       "appraisal": 16500,
       "minBid": 3240,
       "market": null,
@@ -815,7 +853,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 44회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608280&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256715"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608280&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256715",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-10158-001-6242053",
@@ -825,8 +864,8 @@
       "title": "경상남도 김해시 부곡동 802-7 월산마을부영아파트 제602동 제14층 제1402호",
       "addr": "경상남도 김해시 부곡동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.211427,
+      "lng": 128.796673,
       "appraisal": 14200,
       "minBid": 2840,
       "market": null,
@@ -842,7 +881,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10109308&pbctCdtnNo=6242053"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10109308&pbctCdtnNo=6242053",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-15143-001-6240692",
@@ -852,8 +892,8 @@
       "title": "부산광역시 금정구 금사동 561-1 삼한아파트 제8층 제809호",
       "addr": "부산광역시 금정구 금사동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.224064,
+      "lng": 129.113561,
       "appraisal": 26700,
       "minBid": 5340,
       "market": 28072,
@@ -869,7 +909,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 123.2㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 1992,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2038669&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240692"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2038669&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240692",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-11344-001-6240053",
@@ -879,8 +920,8 @@
       "title": "대전광역시 중구 태평동 554 쌍용예가 제106동 제16층 제1603호",
       "addr": "대전광역시 중구 태평동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.325743,
+      "lng": 127.394653,
       "appraisal": 43200,
       "minBid": 8640,
       "market": 40132,
@@ -896,7 +937,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 84.9㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2008,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026168&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240053"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026168&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240053",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-15180-001-6240694",
@@ -906,8 +948,8 @@
       "title": "부산광역시 동래구 온천동 1129-4 온천대동다숲 제102동 제5층 제501호",
       "addr": "부산광역시 동래구 온천동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.215872,
+      "lng": 129.07023,
       "appraisal": 22800,
       "minBid": 4560,
       "market": null,
@@ -923,7 +965,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2035171&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240694"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2035171&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240694",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-06415-003-6243073",
@@ -933,8 +976,8 @@
       "title": "강원특별자치도 평창군 대화면 대화리 686-21",
       "addr": "강원특별자치도 평창군 대화면",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 37.495644,
+      "lng": 128.439261,
       "appraisal": 9798,
       "minBid": 1960,
       "market": null,
@@ -950,7 +993,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2016802&onbidPbancNo=909289&pbctNo=10109341&pbctCdtnNo=6243073"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2016802&onbidPbancNo=909289&pbctNo=10109341&pbctCdtnNo=6243073",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2023-03690-006-6225936",
@@ -960,8 +1004,8 @@
       "title": "전남광주통합특별시 광산구 쌍암동 694-74 윤진리안채 제4층 제402호",
       "addr": "전남광주통합특별시 광산구 쌍암동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.218179,
+      "lng": 126.849149,
       "appraisal": 8300,
       "minBid": 1660,
       "market": null,
@@ -977,7 +1021,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 0회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105289&pbctCdtnNo=6225936"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105289&pbctCdtnNo=6225936",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-00566-001-6208361",
@@ -987,8 +1032,8 @@
       "title": "전남광주통합특별시 광양시 광양읍 칠성리 89-5 칠성아파트 제105동 제5층 제503호",
       "addr": "전남광주통합특별시 광양시 광양읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 34.97459,
+      "lng": 127.588891,
       "appraisal": 5500,
       "minBid": 1100,
       "market": null,
@@ -1004,7 +1049,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101537&pbctCdtnNo=6208361"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101537&pbctCdtnNo=6208361",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2024-05660-003-6240027",
@@ -1014,8 +1060,8 @@
       "title": "충청남도 천안시 동남구 성황동 8-27 , 8-27 제1호",
       "addr": "충청남도 천안시 동남구 성황동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 36.813863,
+      "lng": 127.153387,
       "appraisal": 5667,
       "minBid": 1133,
       "market": null,
@@ -1031,7 +1077,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 20% · 유찰 2회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2021303&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240027"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2021303&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240027",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-10158-001-6242002",
@@ -1041,8 +1088,8 @@
       "title": "경상남도 김해시 부곡동 802-7 월산마을부영아파트 제602동 제14층 제1402호",
       "addr": "경상남도 김해시 부곡동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.211427,
+      "lng": 128.796673,
       "appraisal": 14200,
       "minBid": 4260,
       "market": null,
@@ -1058,7 +1105,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 30% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10105174&pbctCdtnNo=6242002"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10105174&pbctCdtnNo=6242002",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2023-0300-012428-6329693",
@@ -1068,8 +1116,8 @@
       "title": "인천광역시 미추홀구 주안동 94-3 올레오아파트 905호 오피스텔",
       "addr": "인천광역시 미추홀구 주안동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.45878,
+      "lng": 126.679789,
       "appraisal": 25200,
       "minBid": 7730,
       "market": null,
@@ -1085,7 +1133,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 31% · 유찰 28회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658157&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329693"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658157&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329693",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2023-0300-012423-6329692",
@@ -1095,8 +1144,8 @@
       "title": "인천광역시 미추홀구 주안동 94-3 올레오아파트 304호 아파트",
       "addr": "인천광역시 미추홀구 주안동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.45878,
+      "lng": 126.679789,
       "appraisal": 21400,
       "minBid": 6570,
       "market": null,
@@ -1112,7 +1161,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 31% · 유찰 28회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658149&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329692"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658149&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329692",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-1200-069779-6322040",
@@ -1122,8 +1172,8 @@
       "title": "경상북도 경주시 건천읍 건천리 245-1 프리미엄성보파크 1002호 아파트",
       "addr": "경상북도 경주시 건천읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.848014,
+      "lng": 129.103217,
       "appraisal": 21000,
       "minBid": 7200,
       "market": null,
@@ -1139,7 +1189,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 34% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090381&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322040"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090381&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322040",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-1200-069781-6322038",
@@ -1149,8 +1200,8 @@
       "title": "경상북도 경주시 건천읍 건천리 245-1 프리미엄성보파크 303호 아파트",
       "addr": "경상북도 경주시 건천읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.848014,
+      "lng": 129.103217,
       "appraisal": 20000,
       "minBid": 7000,
       "market": null,
@@ -1166,7 +1217,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 35% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090383&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322038"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090383&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322038",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-02208-004-6259643",
@@ -1176,8 +1228,8 @@
       "title": "경기도 부천시 원미구 심곡동 391-4 외 1필지 대준블루온 제6층 제610호",
       "addr": "경기도 부천시 원미구 심곡동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.491152,
+      "lng": 126.783869,
       "appraisal": 15800,
       "minBid": 6320,
       "market": null,
@@ -1193,7 +1245,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 40% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1980336&onbidPbancNo=911274&pbctNo=10109295&pbctCdtnNo=6259643"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1980336&onbidPbancNo=911274&pbctNo=10109295&pbctCdtnNo=6259643",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-16948-001-6261213",
@@ -1203,8 +1256,8 @@
       "title": "서울특별시 금천구 가산동 140-9 외 2필지 가산지웰에스테이트 제7층 제707호",
       "addr": "서울특별시 금천구 가산동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.475325,
+      "lng": 126.886395,
       "appraisal": 13400,
       "minBid": 5360,
       "market": null,
@@ -1220,7 +1273,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 40% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2049775&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261213"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2049775&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261213",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-11391-001-6261186",
@@ -1230,8 +1284,8 @@
       "title": "경기도 포천시 신북면 기지리 101-3 포천윤중후레쉬빌아파트 제106동 제2층 제203호",
       "addr": "경기도 포천시 신북면",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.934161,
+      "lng": 127.22722,
       "appraisal": 7600,
       "minBid": 3040,
       "market": 7450,
@@ -1247,7 +1301,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 40% · 유찰 0회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 53.0㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2003,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2033283&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261186"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2033283&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261186",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-18154-001-6258403",
@@ -1257,8 +1312,8 @@
       "title": "서울특별시 강남구 압구정동 481 외 2필지 현대아파트 제94동 제10층 제1003호",
       "addr": "서울특별시 강남구 압구정동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 37.530043,
+      "lng": 127.031335,
       "appraisal": 573000,
       "minBid": 229200,
       "market": null,
@@ -1274,7 +1329,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 40% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054938&onbidPbancNo=911230&pbctNo=10109281&pbctCdtnNo=6258403"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054938&onbidPbancNo=911230&pbctNo=10109281&pbctCdtnNo=6258403",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-18191-005-6266226",
@@ -1284,8 +1340,8 @@
       "title": "충청북도 음성군 대소읍 대풍리 582-7 산수화아파트 제106동 제1층 제108호",
       "addr": "충청북도 음성군 대소읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.961679,
+      "lng": 127.489832,
       "appraisal": 5100,
       "minBid": 2040,
       "market": 5875,
@@ -1301,7 +1357,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 40% · 유찰 0회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 48.7㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2004,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054865&onbidPbancNo=911816&pbctNo=10101518&pbctCdtnNo=6266226"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054865&onbidPbancNo=911816&pbctNo=10101518&pbctCdtnNo=6266226",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-1100-086135-6327841",
@@ -1311,8 +1368,8 @@
       "title": "충청남도 당진시 송악읍 복운리 1660-5 아이현대오피스텔 404호외 13개 호실 오피스텔",
       "addr": "충청남도 당진시 송악읍",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 36.91614,
+      "lng": 126.73652,
       "appraisal": 213660,
       "minBid": 95000,
       "market": null,
@@ -1328,7 +1385,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 44% · 유찰 15회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132282&pbctCdtnNo=6327841"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132282&pbctCdtnNo=6327841",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2025-1100-086135-6327840",
@@ -1338,8 +1396,8 @@
       "title": "충청남도 당진시 송악읍 복운리 1660-5 아이현대오피스텔 404호외 13개 호실 오피스텔",
       "addr": "충청남도 당진시 송악읍",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 36.91614,
+      "lng": 126.73652,
       "appraisal": 213660,
       "minBid": 103690,
       "market": null,
@@ -1355,7 +1413,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 49% · 유찰 15회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132281&pbctCdtnNo=6327840"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132281&pbctCdtnNo=6327840",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-02260-001-6275196",
@@ -1365,8 +1424,8 @@
       "title": "경상남도 창원시 마산합포구 산호동 7-5 외 1필지 동인노블리앙 제3층 제307호",
       "addr": "경상남도 창원시 마산합포구 산호동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.21712,
+      "lng": 128.58357,
       "appraisal": 6500,
       "minBid": 3250,
       "market": null,
@@ -1382,7 +1441,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 50% · 유찰 0회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1982368&onbidPbancNo=913406&pbctNo=10109308&pbctCdtnNo=6275196"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1982368&onbidPbancNo=913406&pbctNo=10109308&pbctCdtnNo=6275196",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-16119-003-6275911",
@@ -1392,8 +1452,8 @@
       "title": "울산광역시 중구 반구동 222-10, 222-9",
       "addr": "울산광역시 중구 반구동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.55899,
+      "lng": 129.3444,
       "appraisal": 232,
       "minBid": 116,
       "market": null,
@@ -1409,7 +1469,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 50% · 유찰 0회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2044918&onbidPbancNo=913466&pbctNo=10109263&pbctCdtnNo=6275911"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2044918&onbidPbancNo=913466&pbctNo=10109263&pbctCdtnNo=6275911",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-1100-060709-6270999",
@@ -1419,8 +1480,8 @@
       "title": "울산광역시 남구 신정동 525-5 신정드리움3차 2004호 오피스텔",
       "addr": "울산광역시 남구 신정동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.53487,
+      "lng": 129.31199,
       "appraisal": 1887200,
       "minBid": 1000000,
       "market": null,
@@ -1436,7 +1497,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 53% · 유찰 6회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2076716&onbidPbancNo=912430&pbctNo=10116389&pbctCdtnNo=6270999"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2076716&onbidPbancNo=912430&pbctNo=10116389&pbctCdtnNo=6270999",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-18191-001-6332305",
@@ -1446,8 +1508,8 @@
       "title": "충청북도 음성군 대소읍 대풍리 582-7 산수화아파트 제101동 제1층 제102호",
       "addr": "충청북도 음성군 대소읍",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.961679,
+      "lng": 127.489832,
       "appraisal": 5100,
       "minBid": 3060,
       "market": 5875,
@@ -1463,7 +1525,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 60% · 유찰 4회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 48.7㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 2004,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054788&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332305"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054788&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332305",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-1200-068309-6313522",
@@ -1473,8 +1536,8 @@
       "title": "강원특별자치도 원주시 우산동 86-1 원주퍼스티지더올림 701호 오피스텔",
       "addr": "강원특별자치도 원주시 우산동",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 37.372798,
+      "lng": 127.9342,
       "appraisal": 8900,
       "minBid": 5424,
       "market": null,
@@ -1490,7 +1553,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 61% · 유찰 0회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2088313&onbidPbancNo=917545&pbctNo=10127369&pbctCdtnNo=6313522"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2088313&onbidPbancNo=917545&pbctNo=10127369&pbctCdtnNo=6313522",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-14173-001-6296527",
@@ -1500,8 +1564,8 @@
       "title": "전북특별자치도 익산시 영등동 815 부영아파트 제306동 제7층 제701호",
       "addr": "전북특별자치도 익산시 영등동",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 35.958229,
+      "lng": 126.973757,
       "appraisal": 8500,
       "minBid": 5950,
       "market": null,
@@ -1517,7 +1581,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 70% · 유찰 0회 · 국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2032783&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296527"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2032783&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296527",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2024-0100-008875-6308101",
@@ -1527,8 +1592,8 @@
       "title": "제주특별자치도 제주시 봉개동 1798-5 봉개미소담에이동 502호 다세대주택",
       "addr": "제주특별자치도 제주시 봉개동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 33.484188,
+      "lng": 126.59935,
       "appraisal": 34800,
       "minBid": 24580,
       "market": null,
@@ -1544,7 +1609,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 71% · 유찰 7회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1746873&onbidPbancNo=917138&pbctNo=10126515&pbctCdtnNo=6308101"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1746873&onbidPbancNo=917138&pbctNo=10126515&pbctCdtnNo=6308101",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2024-0900-068566-6314570",
@@ -1554,8 +1620,8 @@
       "title": "경상북도 경주시 건천읍 건천리 421-16외 1필지 드림스페이스 오피스텔 201호",
       "addr": "경상북도 경주시 건천읍",
       "type": "오피스텔",
-      "lat": null,
-      "lng": null,
+      "lat": 35.848014,
+      "lng": 129.103217,
       "appraisal": 5500,
       "minBid": 4000,
       "market": null,
@@ -1571,7 +1637,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 73% · 유찰 13회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1814657&onbidPbancNo=917798&pbctNo=10127980&pbctCdtnNo=6314570"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1814657&onbidPbancNo=917798&pbctNo=10127980&pbctCdtnNo=6314570",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-03223-001-6319020",
@@ -1581,8 +1648,8 @@
       "title": "충청남도 천안시 서북구 입장면 하장리 84 연합초원아파트 제102동 제5층 제505호",
       "addr": "충청남도 천안시 서북구 입장면",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.907842,
+      "lng": 127.223124,
       "appraisal": 7200,
       "minBid": 6480,
       "market": 8100,
@@ -1598,7 +1665,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 90% · 유찰 0회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 59.5㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 1996,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10109235&pbctCdtnNo=6319020"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10109235&pbctCdtnNo=6319020",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-03223-001-6318997",
@@ -1608,8 +1676,8 @@
       "title": "충청남도 천안시 서북구 입장면 하장리 84 연합초원아파트 제102동 제5층 제505호",
       "addr": "충청남도 천안시 서북구 입장면",
       "type": "아파트",
-      "lat": null,
-      "lng": null,
+      "lat": 36.907842,
+      "lng": 127.223124,
       "appraisal": 7200,
       "minBid": 7200,
       "market": 8100,
@@ -1625,7 +1693,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 100% · 유찰 0회 · 시세는 국토부 아파트 실거래(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 59.5㎡) 추정 · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": 1996,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10105160&pbctCdtnNo=6318997"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10105160&pbctCdtnNo=6318997",
+      "coordBasis": "dong"
     },
     {
       "id": "onbid-2026-14794-001-6333290",
@@ -1635,8 +1704,8 @@
       "title": "대구광역시 서구 평리동 427-39 (토지,건물)",
       "addr": "대구광역시 서구 평리동",
       "type": "빌라",
-      "lat": null,
-      "lng": null,
+      "lat": 35.873377,
+      "lng": 128.558406,
       "appraisal": 24077,
       "minBid": 24077,
       "market": null,
@@ -1652,7 +1721,8 @@
       "note": "온비드 공매 · 감정가 대비 최저가 100% · 유찰 0회 · 국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시) · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요",
       "year": null,
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037963&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333290"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037963&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333290",
+      "coordBasis": "dong"
     }
   ]
 }

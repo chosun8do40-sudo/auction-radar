@@ -326,6 +326,56 @@
     color: var(--on-key);
   }
 
+  .style-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .style-chip {
+    appearance: none;
+    border: 1px solid transparent;
+    min-height: 42px;
+    padding: 6px 4px;
+    border-radius: var(--radius-part);
+    background: var(--fill);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .style-chip small {
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .style-chip:active { transform: scale(.96); }
+  .style-chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .style-chip.active small { color: var(--on-key); opacity: .82; }
+
+  .overfail-warn {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--amber-bg);
+    color: var(--amber);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .style-line {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--quiet);
+  }
+
   .range-head {
     display: flex;
     align-items: center;
@@ -870,6 +920,16 @@
 
         <div class="divider-gap"></div>
 
+        <h2 class="section-title">투자 스타일 프리셋</h2>
+        <div class="style-presets" id="stylePresets" role="group" aria-label="투자 스타일 프리셋">
+          <button class="style-chip active" type="button" data-style="balanced" aria-pressed="true">밸런스형<small>기본 균형</small></button>
+          <button class="style-chip" type="button" data-style="safe" aria-pressed="false">안정형<small>실거래·아파트</small></button>
+          <button class="style-chip" type="button" data-style="aggressive" aria-pressed="false">소액 단타형<small>저가·수익률</small></button>
+        </div>
+        <p class="loc-status" id="styleDesc"></p>
+
+        <div class="divider-gap"></div>
+
         <h2 class="section-title">투자 · 안전 조건</h2>
         <div class="field">
           <label for="inpBudget">내 실투자금 한도 (만원)</label>
@@ -990,6 +1050,7 @@
             <option value="dday">매각기일 임박순</option>
             <option value="discount">시세 할인율 순</option>
             <option value="cash">실투자금 적은 순</option>
+            <option value="dist">기준점 거리순</option>
           </select>
         </div>
       </div>
@@ -999,7 +1060,8 @@
       </div>
 
       <p class="footer-note">
-        매력점수 배점: 거래량·환금성 30 / 시세 안전마진 25 / 권리 안전도 20 / 실투자금·수익률 15 / 기일·유찰 10.<br>
+        v2 배점(스타일별 100점): 거래량·환금성 / 가격·안전마진 / 데이터·권리 신뢰도 / 수익성·투자금 적합도 / 유찰·기일 리스크 (과유찰·미매칭·초저가는 보수 보정).<br>
+        유찰 6회 이상 또는 최저가/감정가 15% 미만인 물건은 <strong>과유찰 주의</strong> 배지로 표시해요.<br>
         실제 입찰 전에는 원문 공고문·매각물건명세서·등기부등본을 반드시 직접 확인해야 해요.
       </p>
 
@@ -1009,6 +1071,10 @@
           <strong>온비드 공매 + 국토부 아파트 매매 실거래가(무료 공식 API 조합)</strong>를 연동해 실데이터로 동작해요.
           공공데이터포털에서 인증키를 발급받아 GitHub Secrets에 <strong>ONBID_API_KEY</strong>, <strong>MOLIT_API_KEY</strong>로 등록하면
           <code>scripts/fetch_public_data.py</code>가 온비드 공매 물건과 국토부 실거래가를 받아 <code>data/properties.json</code>을 자동으로 갱신해요.
+        </p>
+        <p>
+          <strong>주소→좌표 지오코딩</strong>: 온비드 목록 API가 주지 않는 좌표를 지번 주소 기준으로 <strong>OpenStreetMap Nominatim</strong>(무료·키 불필요)으로 부여해 <code>반경 10/20/30/50km</code> 필터가 동작해요.
+          지번이 건물·주소 단위로 잡히면 <strong>주소 기준</strong>, 읍면동·시군구 단위로 잡히면 <strong>읍면동 중심</strong>·<strong>시군구 중심</strong>으로 <code>coordBasis</code>에 남기고 상세 모달에 표시합니다(Geocoding © OpenStreetMap contributors, ODbL 1.0).
         </p>
         <p>
           <strong>법원경매는 공식 무료 오픈 API가 없어요.</strong> 이 사이트의 무료 데이터는 한국자산관리공사 <strong>온비드 공매 물건</strong>과
@@ -1085,9 +1151,53 @@
     '원문 공고문·등기부등본·매각물건명세서 대조'
   ];
 
+  // v2 투자 스타일 프리셋 — 가중치 합계는 항상 100점
+  const STYLE_PRESETS = {
+    balanced: {
+      label: '밸런스형',
+      short: '기본 균형',
+      desc: '밸런스형 — 거래량·환금성 25 / 가격·안전마진 25 / 데이터·권리 신뢰도 20 / 수익성·투자금 20 / 유찰·기일 리스크 10',
+      weights: { volume: 25, margin: 25, trust: 20, profit: 20, risk: 10 }
+    },
+    safe: {
+      label: '안정형',
+      short: '실거래·아파트',
+      desc: '안정형 — 실거래·아파트 우선: 거래량·환금성 32 / 가격·안전마진 18 / 데이터·권리 신뢰도 28 / 수익성·투자금 12 / 유찰·기일 리스크 10',
+      weights: { volume: 32, margin: 18, trust: 28, profit: 12, risk: 10 }
+    },
+    aggressive: {
+      label: '소액 단타형',
+      short: '저가·수익률',
+      desc: '소액 단타형 — 저가·수익률 우선: 거래량·환금성 20 / 가격·안전마진 30 / 데이터·권리 신뢰도 12 / 수익성·투자금 28 / 유찰·기일 리스크 10',
+      weights: { volume: 20, margin: 30, trust: 12, profit: 28, risk: 10 }
+    }
+  };
+  const STYLE_ORDER = ['volume', 'margin', 'trust', 'profit', 'risk'];
+  const STYLE_LABELS = {
+    volume: '거래량·환금성',
+    margin: '가격·안전마진',
+    trust: '데이터·권리 신뢰도',
+    profit: '수익성·투자금 적합도',
+    risk: '유찰·기일 리스크'
+  };
+  const COORD_BASIS_LABEL = {
+    address: '주소 기준',
+    dong: '읍면동 중심',
+    sigungu: '시군구 중심',
+    province: '시·도 대표 좌표'
+  };
+  const ANCHOR_LABELS = {
+    '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천',
+    '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종',
+    '경기도': '수원', '강원특별자치도': '춘천', '충청북도': '청주', '충청남도': '천안',
+    '전북특별자치도': '전주', '전라남도': '무안', '경상북도': '포항', '경상남도': '창원',
+    '제주특별자치도': '제주시'
+  };
+
   const DEFAULT_STATE = {
     region: '경기도',
     radius: 'province',
+    style: 'balanced',
     budget: '3000',
     ltv: '70',
     tax: 'short',
@@ -1132,6 +1242,8 @@
   const selVol = document.getElementById('selVol');
   const chkSafe = document.getElementById('chkSafe');
   const selSort = document.getElementById('selSort');
+  const stylePresets = document.getElementById('stylePresets');
+  const styleDesc = document.getElementById('styleDesc');
   const btnFavOnly = document.getElementById('btnFavOnly');
   const listEl = document.getElementById('list');
   const statCount = document.getElementById('statCount');
@@ -1158,6 +1270,7 @@
   let ITEMS = [];
   let META = { is_sample: true, updated_at: null, source_note: '' };
   let dataOrigin = 'loading'; // fetch | fallback | inline
+  let currentStyle = DEFAULT_STATE.style;
   let userCoord = null;
   let favOnly = false;
   let geoBusy = false;
@@ -1185,6 +1298,7 @@
     const l = Number(s.ltv);
     out.ltv = (isFinite(l)) ? String(Math.min(90, Math.max(50, Math.round(l / 5) * 5))) : DEFAULT_STATE.ltv;
     out.tax = validOption(selTax, s.tax) || DEFAULT_STATE.tax;
+    out.style = STYLE_PRESETS[s.style] ? s.style : DEFAULT_STATE.style;
     out.type = validOption(selType, s.type) || DEFAULT_STATE.type;
     out.due = validOption(selDue, s.due) || DEFAULT_STATE.due;
     out.fail = validOption(selFail, s.fail) || DEFAULT_STATE.fail;
@@ -1209,12 +1323,26 @@
     chkSafe.checked = st.safe === 'true';
     selSort.value = st.sort;
     syncBudgetChips();
+    syncStyleUI(st.style);
+  }
+
+  function syncStyleUI(styleKey) {
+    currentStyle = STYLE_PRESETS[styleKey] ? styleKey : DEFAULT_STATE.style;
+    if (stylePresets) {
+      stylePresets.querySelectorAll('.style-chip').forEach(btn => {
+        const active = btn.dataset.style === currentStyle;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    if (styleDesc) styleDesc.textContent = STYLE_PRESETS[currentStyle].desc;
   }
 
   function currentState() {
     return {
       region: selRegion.value,
       radius: selRadius.value,
+      style: currentStyle,
       budget: String(inpBudget.value),
       ltv: String(rngLtv.value),
       tax: selTax.value,
@@ -1280,10 +1408,14 @@
   }
 
   function getRefCenter() {
-    if (userCoord) return userCoord;
+    if (userCoord) return { lat: userCoord.lat, lng: userCoord.lng, label: '내 위치', isUser: true };
+    if (selRegion.value === '전국') return { lat: 37.4138, lng: 127.5183, label: '기준점', unknown: true };
     const p = PROVINCES.find(x => x.name === selRegion.value);
-    if (p) return { lat: p.anchors[0][0], lng: p.anchors[0][1] };
-    return { lat: 37.4138, lng: 127.5183 };
+    if (p) {
+      const label = ANCHOR_LABELS[p.name] || p.name;
+      return { lat: p.anchors[0][0], lng: p.anchors[0][1], label: `${p.name} 기준점(${label})`, isUser: false };
+    }
+    return { lat: 37.4138, lng: 127.5183, label: '기준점', unknown: true };
   }
 
   function calcMetrics(item) {
@@ -1318,33 +1450,74 @@
 
     const vol = Number(item.vol) || 0;
     const fails = Number(item.fails) || 0;
-
-    // 매력점수 100점
-    const sVol = vol >= 4 ? 30 : vol >= 3 ? 26 : vol >= 2 ? 21 : vol >= 1 ? 13 : 5;
-    const sMargin = discountPct >= 25 ? 25 : discountPct >= 18 ? 21 : discountPct >= 12 ? 16 : discountPct >= 7 ? 10 : 4;
-    const sRights = item.rights === 'clean' ? 20 : item.rights === 'check' ? 10 : 0;
-    let sCash = 0;
-    if (cashNeeded <= budget) sCash += 8;
-    else if (cashNeeded <= budget * 1.25) sCash += 4;
-    if (netProfit >= 1500) sCash += 7;
-    else if (netProfit >= 800) sCash += 5;
-    else if (netProfit > 0) sCash += 3;
     const dday = item.dday == null ? null : Number(item.dday);
-    const sTiming = (dday == null ? 0 : dday <= 7 ? 5 : dday <= 14 ? 4 : dday <= 21 ? 2 : 1)
-                  + (fails >= 3 ? 5 : fails === 2 ? 5 : fails === 1 ? 3 : 1);
 
-    const score = Math.min(100, sVol + sMargin + sRights + sCash + sTiming);
+    // ── v2 정밀 배점: 5개 항목을 0~100으로 계산한 뒤 스타일 가중치(합 100)로 환산 ──
+    // ① 거래량·환금성
+    const hasTradeVol = item.marketBasis === 'trades' && item.vol != null;
+    const volumeScore = hasTradeVol
+      ? Math.min(100, vol / 2.5 * 80 + 20)
+      : (item.type === '아파트' ? 45 : item.type === '오피스텔' ? 35 : item.type === '빌라' ? 25 : 30);
+
+    // ② 가격·안전마진 (할인율 0/10/20/30/40% → 0/40/70/90/100 선형 보간)
+    let marginScore = 0;
+    if (discountPct > 0) {
+      if (discountPct < 10) marginScore = discountPct / 10 * 40;
+      else if (discountPct < 20) marginScore = 40 + (discountPct - 10) / 10 * 30;
+      else if (discountPct < 30) marginScore = 70 + (discountPct - 20) / 10 * 20;
+      else if (discountPct < 40) marginScore = 90 + (discountPct - 30) / 10 * 10;
+      else marginScore = 100;
+    }
+    const bidToAppraisal = item.appraisal > 0 ? item.minBid / item.appraisal : 1;
+    const ultraLow = bidToAppraisal < 0.15;       // 최저가/감정가 < 15%
+    if (ultraLow) marginScore *= 0.7;            // 초저가 물건은 과유찰·하자 리스크 보수 보정
+    if (marketIsAppraisal) marginScore *= 0.75;   // 시세 미확인(감정가 갭)은 0.75배 보수 보정
+
+    // ③ 데이터·권리 신뢰도
+    let trustScore = item.rights === 'clean' ? 70 : item.rights === 'check' ? 40 : 0;
+    if (item.marketBasis === 'trades') trustScore += 30;
+    trustScore += item.type === '아파트' ? 10 : item.type === '오피스텔' ? 3 : 0;
+    if (item.rights === 'risk') trustScore = Math.min(trustScore, 20); // 위험 권리는 최대 20점 이하
+    trustScore = Math.min(100, trustScore);
+
+    // ④ 수익성·투자금 적합도 (예산 45 + 절대 순수익 30 + ROI 25)
+    const budgetFit = (budget >= 99999 || cashNeeded <= budget) ? 45 : (cashNeeded <= budget * 1.25 ? 25 : 0);
+    const profitAbs = netProfit >= 1500 ? 30 : netProfit >= 800 ? 22 : netProfit >= 300 ? 14 : netProfit > 0 ? 7 : 0;
+    const roiScore = roi >= 60 ? 25 : roi >= 35 ? 18 : roi >= 15 ? 12 : roi > 0 ? 6 : 0;
+    const profitScore = budgetFit + profitAbs + roiScore;
+
+    // ⑤ 유찰·기일 리스크 — 유찰 역U자 곡선(1~3회 최적) + 과유찰 페널티
+    const failScore = fails <= 0 ? 35 : fails <= 3 ? 65 : fails <= 5 ? 48 : fails <= 9 ? 25 : 8;
+    const ddayScore = dday == null ? 15 : dday <= 14 ? 35 : dday <= 30 ? 28 : dday <= 45 ? 22 : 15;
+    const riskScore = failScore + ddayScore;
+    const overFail = fails >= 6 || ultraLow;
+
+    const comps = { volume: volumeScore, margin: marginScore, trust: trustScore, profit: profitScore, risk: riskScore };
+    const styleDef = STYLE_PRESETS[currentStyle] || STYLE_PRESETS.balanced;
+    const weights = styleDef.weights;
+    const contrib = {};
+    let totalScore = 0;
+    let weightSum = 0;
+    STYLE_ORDER.forEach(k => {
+      weightSum += weights[k];
+      contrib[k] = comps[k] * weights[k] / 100;
+      totalScore += contrib[k];
+    });
+    if (weightSum > 0) totalScore = totalScore * 100 / weightSum; // 합 100 정규화
+    const score = Math.max(0, Math.min(100, Math.round(totalScore)));
     const grade = score >= 85 ? 'S' : score >= 75 ? 'A' : score >= 65 ? 'B' : 'C';
 
     const ref = getRefCenter();
-    const distKm = (item.lat == null || item.lng == null)
+    const distKm = (item.lat == null || item.lng == null || ref.unknown)
       ? null
       : Math.round(haversineKm(ref.lat, ref.lng, Number(item.lat), Number(item.lng)));
 
     return {
       bidPrice, loan, acqTax, cashNeeded, grossGain, capGainsTax, netProfit, roi,
-      discountPct, score, grade, distKm, marketVal, marketIsAppraisal,
-      parts: { sVol, sMargin, sRights, sCash, sTiming }
+      discountPct, score, grade, distKm, distRefLabel: ref.label, distIsUser: !!ref.isUser,
+      marketVal, marketIsAppraisal, overFail, ultraLow, bidToAppraisal,
+      comps, contrib, weights, styleKey: currentStyle, styleLabel: styleDef.label,
+      parts: comps
     };
   }
 
@@ -1374,6 +1547,20 @@
       text = `실시간 온비드 공매 연동 · 실거래가 API 연결 대기 — 온비드 공매 ${ITEMS.length}건${stamp ? ' · 기준 ' + stamp : ''}. 시세·거래량은 미연동이라 감정가 기준으로 대체 표시해요.`;
     } else {
       text = `실시간 공공데이터 연동 · 온비드 공매 + 국토부 아파트 실거래가 — ${ITEMS.length}건${stamp ? ' · 기준 ' + stamp : ''}. 시세·거래량이 매칭되지 않은 물건은 '시세 미확인(감정가 기준)'으로 표시해요.`;
+    }
+    if (!isSample) {
+      const geoCount = Number(META.geocoded_count || 0);
+      if (geoCount > 0) {
+        const b = META.geocoded_breakdown || {};
+        const basis = [];
+        if (b.address) basis.push(`주소 ${b.address}`);
+        if (b.dong) basis.push(`읍면동 ${b.dong}`);
+        if (b.sigungu) basis.push(`시군구 ${b.sigungu}`);
+        if (b.province) basis.push(`시·도 ${b.province}`);
+        text += ` 주소→좌표(지오코딩) ${geoCount}/${ITEMS.length}건 반영${basis.length ? ' (' + basis.join(' · ') + ')' : ''} — 반경 km 필터를 쓸 수 있어요.`;
+      } else {
+        text += ' 좌표(지오코딩) 미반영 — 반경 km 필터에서는 물건이 표시되지 않을 수 있어요.';
+      }
     }
     if (dataOrigin === 'fallback') {
       text += ' (데이터 파일을 불러오지 못해 내장 예시 데이터로 표시 중)';
@@ -1406,6 +1593,8 @@
         } else if (radius === 'province') {
           if (item.region !== region) continue;
         } else {
+          // 내 위치가 있으면 내 위치 기준 반경, 없으면(URL·지역 선택) 해당 시·도 기준점 기준 + 같은 시·도만
+          if (!userCoord && item.region !== region) continue;
           if (m.distKm == null || m.distKm > Number(radius)) continue;
         }
       }
@@ -1423,6 +1612,7 @@
       if (sortBy === 'dday') return (a.item.dday == null ? 9999 : Number(a.item.dday)) - (b.item.dday == null ? 9999 : Number(b.item.dday));
       if (sortBy === 'discount') return b.m.discountPct - a.m.discountPct;
       if (sortBy === 'cash') return a.m.cashNeeded - b.m.cashNeeded;
+      if (sortBy === 'dist') return ((a.m.distKm == null ? 99999 : a.m.distKm) - (b.m.distKm == null ? 99999 : b.m.distKm)) || (b.m.score - a.m.score);
       return b.m.score - a.m.score;
     });
 
@@ -1445,13 +1635,15 @@
           : `<span class="tag red">권리 위험</span>`;
       const overTag = m.cashNeeded > budget && budget < 99999
         ? `<span class="tag amber">예산 초과</span>` : '';
+      const overFailTag = m.overFail
+        ? `<span class="tag red">과유찰 주의</span>` : '';
       const favTag = isFav(item.id) ? `<span class="tag blue">관심</span>` : '';
       const ddayTag = item.dday == null
         ? `<span class="tag">기일 미정</span>`
         : `<span class="tag">D-${esc(item.dday)}</span>`;
       const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
       const gradeCls = m.grade.toLowerCase();
-      const distTxt = (m.distKm != null && userCoord) ? ` · 내 위치에서 ${m.distKm}km` : '';
+      const distTxt = m.distKm != null ? ` · ${m.distRefLabel}에서 ${m.distKm}km` : '';
       const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
       const marketLabel = m.marketIsAppraisal ? '감정가 대비 갭' : '시세 할인율';
       const marketTag = m.marketIsAppraisal ? `<span class="tag amber">시세 미확인</span>` : '';
@@ -1462,6 +1654,7 @@
           <div class="item-top">
             <div class="item-main">
               <div class="item-tags">
+                ${overFailTag}
                 ${ddayTag}
                 <span class="tag">유찰 ${esc(item.fails == null ? 0 : item.fails)}회</span>
                 <span class="tag">${esc(item.type || '기타')}</span>
@@ -1508,13 +1701,21 @@
     const ddayTxt = item.dday == null ? '기일 미정' : `D-${item.dday}`;
     sheetMeta.textContent = `${item.court} · ${item.caseNo} · ${ddayTxt} (유찰 ${item.fails == null ? 0 : item.fails}회)`;
 
-    const bars = [
-      ['거래량·환금성', m.parts.sVol, 30],
-      ['시세 안전마진', m.parts.sMargin, 25],
-      ['권리 안전도', m.parts.sRights, 20],
-      ['투자금·수익률', m.parts.sCash, 15],
-      ['기일·유찰', m.parts.sTiming, 10]
-    ];
+    const bars = STYLE_ORDER.map(k => ({
+      key: k,
+      label: STYLE_LABELS[k],
+      comp: m.comps[k],
+      weight: m.weights[k],
+      contrib: m.contrib[k]
+    }));
+    const overFailPct = m.bidToAppraisal != null ? Math.round(m.bidToAppraisal * 100) : null;
+    const overFailHtml = m.overFail
+      ? `<p class="overfail-warn">⚠ 과유찰 주의 — 유찰 ${esc(item.fails == null ? 0 : item.fails)}회${overFailPct != null ? ` · 최저가/감정가 ${overFailPct}%` : ''}. 초저가·과유찰 물건은 낙찰가율·하자·권리 리스크를 원문 공고문과 현황조사서로 반드시 확인하세요.</p>`
+      : '';
+    const coordLabel = COORD_BASIS_LABEL[item.coordBasis] || '';
+    const coordLine = (coordLabel && item.lat != null && item.lng != null)
+      ? `<br><span style="color:var(--quiet)">좌표 기준: ${esc(coordLabel)} (${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})</span>`
+      : '';
 
     const checksHtml = CHECKLIST.map((txt, i) => {
       const checked = store.get(`chk_${id}_${i}`, 'false') === 'true' ? 'checked' : '';
@@ -1525,21 +1726,22 @@
     const yearTxt = item.year ? `준공 ${item.year}년` : '준공연도 미상';
     const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
     const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인 · 예상 매도가 대체)' : '최근 실거래 시세 (예상 매도가)';
-    const distLine = m.distKm != null && userCoord ? ` · 내 위치에서 ${m.distKm}km` : '';
+    const distLine = m.distKm != null ? ` · ${m.distRefLabel}에서 ${m.distKm}km` : '';
     const sourceLink = item.sourceUrl
       ? `<a class="btn" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
       : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
 
     sheetBody.innerHTML = `
       <div class="subcard">
-        <h3>매력점수 ${m.score}점 (${m.grade}등급)</h3>
-        ${bars.map(([label, val, max]) => `
+        <h3>매력점수 ${m.score}점 (${m.grade}등급) · ${esc(m.styleLabel)}</h3>
+        ${bars.map(b => `
           <div class="bar-row">
-            <span>${label}</span>
-            <div class="bar-track"><div class="bar-fill" style="width:${(val / max) * 100}%"></div></div>
-            <span class="bar-score">${val}/${max}</span>
+            <span>${esc(b.label)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, b.comp))}%"></div></div>
+            <span class="bar-score">${b.contrib.toFixed(1)}/${b.weight}</span>
           </div>
         `).join('')}
+        <p class="style-line">항목 점수(0~100): ${bars.map(b => `${esc(b.label)} ${Math.round(b.comp)}`).join(' · ')}</p>
       </div>
 
       <div class="subcard">
@@ -1555,7 +1757,8 @@
 
       <div class="subcard">
         <h3>권리·단지 메모${isSample ? ' (예시)' : ''}</h3>
-        <div style="font-size:13px;line-height:1.5">${esc(item.note)}<br><span style="color:var(--quiet)">${esc(yearTxt)} · ${esc(unitsTxt)} · 월 거래량 ${esc(volTxt)}${esc(distLine)}</span></div>
+        ${overFailHtml}
+        <div style="font-size:13px;line-height:1.5">${esc(item.note)}<br><span style="color:var(--quiet)">${esc(yearTxt)} · ${esc(unitsTxt)} · 월 거래량 ${esc(volTxt)}${esc(distLine)}</span>${coordLine}</div>
       </div>
 
       <div class="subcard">
@@ -1691,6 +1894,7 @@
       type: it.type || '기타',
       lat: it.lat == null ? null : Number(it.lat),
       lng: it.lng == null ? null : Number(it.lng),
+      coordBasis: it.coordBasis || null,
       appraisal: it.appraisal == null ? null : Number(it.appraisal),
       minBid: it.minBid == null ? null : Number(it.minBid),
       market: it.market == null ? null : Number(it.market),
@@ -1767,6 +1971,13 @@
     if (!btn) return;
     inpBudget.value = btn.dataset.val;
     syncBudgetChips();
+    commit();
+  });
+
+  stylePresets.addEventListener('click', e => {
+    const btn = e.target.closest('.style-chip');
+    if (!btn || !STYLE_PRESETS[btn.dataset.style]) return;
+    syncStyleUI(btn.dataset.style);
     commit();
   });
 

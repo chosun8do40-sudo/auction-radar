@@ -7,9 +7,13 @@
 - 호스팅: GitHub Pages (`main` 브랜치 `/` 폴더, 빌드 없음 — 정적 HTML/CSS/JS)
 
 > ✅ **현재 데이터: 실데이터 (`meta.is_sample: false`)**
-> 2026-12-23 18:18 KST 기준 — 온비드 공매 물건 **60건**(아파트 24 · 오피스텔 18 · 빌라 18, 16개 시·도)을
+> 2026-12-23 기준 — 온비드 공매 물건 **60건**(아파트 24 · 오피스텔 18 · 빌라 18, 16개 시·도)을
 > 국토부 아파트 매매 실거래가와 매칭해 생성했습니다. 아파트 24건 중 **10건은 실거래 기반 시세·월 거래량**이 매칭됐고,
 > 나머지 50건(매칭 없는 아파트 + 오피스텔·빌라)은 **`시세 미확인(감정가 기준)`** 으로 솔직하게 표시합니다.
+> **주소→좌표 지오코딩 완료(60/60건)** — OpenStreetMap Nominatim(무료·키 불필요)으로 지번 주소를 변환해
+> `반경 10/20/30/50km` 필터가 동작합니다. 해석 기준 분포는 `coordBasis` 에 기록: **읍면동 59 · 시군구 1**
+> (OSM 한국 지번 데이터가 건물 단위가 아닌 읍면동 중심으로 잡혀서이며, 상세 모달에 그대로 표시합니다).
+> **v2 정밀 배점 + 투자 스타일 프리셋 3종**(밸런스형/안정형/소액 단타형)과 **과유찰 주의** 배지가 적용되어 있습니다.
 > 상단 배너: 「실시간 공공데이터 연동 · 온비드 공매 + 국토부 아파트 실거래가」.
 
 ---
@@ -23,7 +27,12 @@
 | 링크 공유 | 필터 상태(지역·반경·실투자금·LTV·양도세·유형·기일·유찰·거래량·위험권리 제외·정렬)를 URL 쿼리와 `localStorage`에 동기화 |
 | 데이터 분리 | 물건 데이터는 `data/properties.json` 에서 `fetch()` 로 로드, 실패 시 HTML 내장 예시(24건)로 폴백 |
 | 정직한 시세 표기 | 시세가 실거래로 매칭되면 `시세`, 아니면 `시세 미확인(감정가 기준)` · 월 거래량 `미확인` 으로 표시. 점수·수익 계산의 기준값이 감정가로 대체됐음을 카드·모달·메모에 명시 |
-| 상세 모달 | 매력점수 배점 막대, 자금·순수익 시뮬레이션, 권리·단지 메모, 임장 체크리스트(물건별 저장), 관심 물건 저장, 원문 공고 링크(온비드 상세) |
+| 주소→좌표 지오코딩 | 온비드가 주지 않는 좌표를 `scripts/fetch_public_data.py` 가 **OpenStreetMap Nominatim**(무료·키 불필요)으로 부여. `coordBasis`(address/dong/sigungu/province)를 함께 저장하고 상세 모달에 `좌표 기준: 주소 기준 / 읍면동 중심 / 시군구 중심 / 시·도 대표 좌표` 로 표시 |
+| 반경 km 필터 | `10/20/30/50km` — 내 위치가 있으면 내 위치 기준, 없으면(URL·지역 선택) 선택한 시·도의 기준점(경기도=수원 등) 기준 + 같은 시·도 물건만. 카드에 `경기도 기준점(수원)에서 21km` 처럼 거리 표시, `기준점 거리순` 정렬 지원 |
+| v2 정밀 배점 | 5개 항목(거래량·환금성 / 가격·안전마진 / 데이터·권리 신뢰도 / 수익성·투자금 적합도 / 유찰·기일 리스크)을 0~100으로 계산해 스타일 가중치(합 100)로 환산. 미매칭·감정가 기준·초저가·과유찰은 보수 보정 |
+| 투자 스타일 프리셋 3종 | **밸런스형**(기본) / **안정형**(실거래·아파트 우선) / **소액 단타형**(저가·수익률 우선) — 필터 패널 칩으로 전환, `localStorage` 와 URL `?style=` 에 동기화 |
+| 과유찰 주의 | 유찰 6회 이상 또는 최저가/감정가 15% 미만이면 카드 상단에 `과유찰 주의` 배지, 상세 모달 메모 상단에 경고 문구. 유찰 점수는 역U자 곡선(1~3회 최적 65점, 10회+ 8점) |
+| 상세 모달 | v2 항목별 배점 막대(`기여/배점` 동적 표시), 자금·순수익 시뮬레이션, 권리·단지 메모(과유찰 경고·좌표 기준), 임장 체크리스트(물건별 저장), 관심 물건 저장, 원문 공고 링크(온비드 상세) |
 | 디자인 | 데스크톱 2컬럼 / 모바일 1컬럼, 라이트·다크 자동, Pretendard(CDN) + system-ui 폴백, 키보드 접근성(Esc 닫기·포커스 트랩·스킵 링크) |
 
 ### URL 쿼리 파라미터
@@ -34,6 +43,7 @@
 | --- | --- |
 | `region` | 경기도, 서울특별시, …, 제주특별자치도, 전국 |
 | `radius` | `province`(해당 도 전체), `10`, `20`, `30`, `50`, `all`(전국) |
+| `style` | `balanced`(밸런스형, 기본) / `safe`(안정형) / `aggressive`(소액 단타형) |
 | `budget` | 실투자금 한도(만원, 500~99999; 99999 = 제한없음) |
 | `ltv` | 50~90 (5 단위) |
 | `tax` | `short` / `mid` / `long` |
@@ -42,7 +52,7 @@
 | `fail` | `0` / `1` / `2` (최소 유찰 횟수) |
 | `vol` | `0` / `1` / `2` / `3` (최소 월 거래량) |
 | `safe` | `true` / `false` (위험 권리 물건 제외) |
-| `sort` | `score` / `profit` / `dday` / `discount` / `cash` |
+| `sort` | `score` / `profit` / `dday` / `discount` / `cash` / `dist`(기준점 거리순) |
 
 URL에 위 파라미터가 하나라도 있으면 자동 위치 조회를 건너뛰고 URL 값을 우선 적용합니다.
 
@@ -54,9 +64,10 @@ URL에 위 파라미터가 하나라도 있으면 자동 위치 조회를 건너
 auction-radar/
 ├── index.html                      # 사이트 본체 (단일 HTML, 빌드 불필요)
 ├── data/
-│   └── properties.json             # 물건 데이터 + meta (현재 실데이터 60건, is_sample:false)
+│   ├── properties.json             # 물건 데이터 + meta (현재 실데이터 60건, is_sample:false, 좌표 포함)
+│   └── geocode_cache.json          # 지오코딩 질의문·좌표 캐시 (인증키 없음, Nominatim 결과)
 ├── scripts/
-│   └── fetch_public_data.py        # 온비드 공매 + 국토부 실거래가 → properties.json 수집 스크립트
+│   └── fetch_public_data.py        # 온비드 공매 + 국토부 실거래가 → properties.json 수집 + 지오코딩
 ├── docs/
 │   └── github-actions-example.yml  # 매일 자동 갱신 워크플로 예시 (수동으로 .github/workflows/ 에 등록)
 └── .nojekyll
@@ -74,7 +85,11 @@ auction-radar/
     "source_label": "온비드 공매 + 국토부 아파트 실거래가 연동",
     "generator": "scripts/fetch_public_data.py",
     "assumptions": { "est_bid_ratio": 0.92, "rights_status": "check", "…": "…" },
-    "counts": { "onbid_raw_total": 14000, "onbid_raw": 60, "matched_trades": 10, "emitted": 60, "regions": 16 }
+    "counts": { "onbid_raw_total": 14000, "onbid_raw": 60, "matched_trades": 10, "emitted": 60, "regions": 16 },
+    "geocoded_count": 60,                                 // 좌표가 채워진 물건 수
+    "geocoded_breakdown": { "address": 0, "dong": 59, "sigungu": 1, "province": 0 },
+    "geocode_source": "nominatim",
+    "geocode_attribution": "Geocoding © OpenStreetMap contributors, ODbL 1.0"
   },
   "items": [
     {
@@ -85,7 +100,8 @@ auction-radar/
       "title": "대전광역시 유성구 봉명동 612-2 봉명정한드리미아 제3층 제303호",
       "addr": "대전광역시 유성구 봉명동",
       "type": "아파트",                    // 아파트 / 오피스텔 / 빌라
-      "lat": null, "lng": null,           // 온비드 목록 API는 좌표 미제공
+      "lat": 36.3537, "lng": 127.3450,   // 지번 주소 지오코딩 좌표
+      "coordBasis": "dong",               // address(주소) / dong(읍면동 중심) / sigungu(시군구 중심) / province(시·도)
       "appraisal": 6100,                  // 감정가 (만원)
       "minBid": 610,                      // 최저입찰가 (만원)
       "market": 8434,                     // 시세 (만원) · null = 시세 미확인
@@ -131,6 +147,35 @@ auction-radar/
 5. 매칭되면 **중위 ㎡당 거래금액 × 건물면적**을 `market`(시세), 최근 3개월 건수/3을 `vol`(월 거래량)로 넣고 `marketBasis:"trades"`.
    매칭이 안 되면(또는 오피스텔·빌라) `market:null`, `vol:null`, `marketBasis:"appraisal"` 로 두고 화면에서 **감정가 기준**으로 대체 표시.
 6. 감정가 대비 최저가율을 함께 적은 `note`, 온비드 원문 상세 `sourceUrl` 을 붙여 `data/properties.json` 을 원자적으로 갱신 (`meta.is_sample:false`).
+7. **지오코딩** — 각 물건의 지번 주소를 좌표로 변환해 `lat`/`lng`/`coordBasis` 를 채우고 `meta.geocoded_count`·`meta.geocoded_breakdown` 을 기록.
+
+### 지오코딩 (주소 → 좌표, 무료 · 키 불필요)
+
+온비드 목록 API는 좌표를 주지 않습니다. `fetch_public_data.py` 는 수집 직후 각 물건을 자동 지오코딩합니다.
+
+- **기본 제공자: OpenStreetMap Nominatim** (`https://nominatim.openstreetmap.org/search`) — 키 없이 무료.
+  `User-Agent: auction-radar-geocoder/1.0 (+저장소 URL)` 지정, **1.1초 간격**(1 req/sec 이하), 한국(`countrycodes=kr`)·한국어 결과 요청.
+- **선택 제공자**: 환경변수 `KAKAO_REST_API_KEY` 또는 `VWORLD_API_KEY`(오타 별칭 `VWROLD_API_KEY` 도 허용)가 있으면 우선 사용하고, 없으면 Nominatim 으로 동작합니다.
+  키 값은 로그·파일·커밋 어디에도 출력하지 않습니다(요청 URL 조차 로그에 남기지 않음).
+- **캐시**: `data/geocode_cache.json` 에 질의문→결과(또는 miss)를 저장해 재실행 시 같은 질의를 다시 호출하지 않습니다(캐시 파일에는 키 없음).
+  GitHub Actions 에서는 이 파일도 함께 커밋해야 다음 실행이 빨라집니다(`docs/github-actions-example.yml` 참고).
+- **단계적 폴백(누락 0건 목표)**:
+  1. `{시도} {시군구} {읍면동} {번지}` 지번 주소 (물건명에서 번지 추출) → 결과가 건물·주소 단위면 `coordBasis: "address"`
+  2. `{시도} {시군구} {읍면동}` (리면 상위 `{읍·면}` 도 한 번 더 시도) → `coordBasis: "dong"`(읍면동 중심)
+  3. `{시도} {시군구}` → `coordBasis: "sigungu"`
+  4. 최후: 시·도 대표 좌표(도청 소재지) → `coordBasis: "province"`
+- **정직한 정밀도**: Nominatim 의 한국 지번 데이터는 대부분 건물이 아닌 **읍면동 중심**으로 해석됩니다.
+  그래서 질의 단계보다 정교한 결과(동 이름 질의에 행정복지센터 POI가 잡히는 경우 등)는 그 단계로 상한을 두고,
+  요청한 읍면동 이름이 결과에 없으면(동명이인 방지) 채택하지 않습니다.
+  현재 60건 결과: **읍면동 59 · 시군구 1 · 주소 0 · 시·도 0**.
+  Kakao/VWorld 키를 추가하면 같은 코드가 더 정밀한 `address` 좌표를 우선 채울 수 있습니다.
+
+```bash
+# 기존 data/properties.json 의 좌표만 보강(온비드·국토부 재수집 없음 · 캐시 사용)
+python3 scripts/fetch_public_data.py --geocode-only
+# 캐시를 무시하고 다시 지오코딩
+python3 scripts/fetch_public_data.py --geocode-only --refresh-geocode
+```
 
 ### 매일 자동 갱신 절차 (5단계)
 
@@ -161,6 +206,8 @@ ONBID_API_KEY='발급받은키' MOLIT_API_KEY='발급받은키' python3 scripts/
 ONBID_API_KEY='발급받은키' MOLIT_API_KEY='발급받은키' python3 scripts/fetch_public_data.py             # data/properties.json 갱신
 
 # 유용한 옵션: --months 3(실거래 개월) --max-items 60 --max-per-region 8 --onbid-pages 14
+#            --geocode-only(좌표만 보강) --no-geocode(지오코딩 건너뜀) --refresh-geocode(캐시 무시)
+python3 scripts/fetch_public_data.py --geocode-only   # 기존 properties.json 좌표만 채우기(약 1~2분, 캐시 있으면 즉시)
 python3 -m http.server 8000                        # 로컬 미리보기 → http://localhost:8000/
 ```
 
@@ -174,7 +221,9 @@ python3 -m http.server 8000                        # 로컬 미리보기 → htt
 
 - **공매 ≠ 경매**: 온비드는 한국자산관리공사 공매 물건입니다. 법원 경매 사건은 대법원 법원경매정보(<https://www.courtauction.go.kr>)에서 직접 확인해야 합니다.
 - **시세 매칭률**: 국토부 API가 아파트 실거래만 제공하므로 시세·거래량은 **아파트 중 단지명이 실거래와 매칭된 건에만** 있습니다(이번 60건 중 10건). 나머지는 `시세 미확인(감정가 기준)`이며 카드·모달·메모에 그대로 표시합니다. 오피스텔·빌라·상가·토지는 실거래 매칭 대상이 아닙니다.
-- **좌표 없음**: 온비드 목록 API는 좌표를 주지 않아 `lat`/`lng` 가 `null` 입니다. 실데이터 모드에서는 `반경 N km` 필터에 물건이 표시되지 않으니 `해당 도 전체`(자동 위치 기본값) 또는 `전국` 을 사용하세요.
+- **좌표 정밀도(읍면동 중심)**: 온비드 목록 API는 좌표를 주지 않아 지번 주소를 Nominatim 으로 지오코딩합니다. OSM 한국 지번 데이터 특성상 대부분 **읍면동 중심** 좌표(현재 59/60건, 1건은 시군구 중심)이며, 같은 동의 여러 물건은 좌표가 같을 수 있습니다. 실제 건물 위치와는 수백 m~1km 이상 차이날 수 있어 임장·방문 시 지번 주소로 다시 확인하세요. `coordBasis` 와 상세 모달의 `좌표 기준` 이 이 한계를 그대로 표시합니다.
+- **반경 필터 기준점**: 내 위치가 확인되면 내 위치 기준 반경 검색(인접 시·도 포함 가능), URL·지역 선택처럼 내 위치가 없으면 선택한 시·도의 기준점(경기도=수원, 서울=서울 등) 기준이며 같은 시·도 물건만 표시합니다.
+- **점수는 v2 정밀 배점**: 5개 항목을 0~100으로 계산한 뒤 스타일 가중치(합 100)로 환산합니다. 시세 미확인(`marketBasis:appraisal`)·초저가(최저가/감정가<15%)는 안전마진에 각각 0.75·0.7배 보수 보정, 유찰은 역U자 곡선(1~3회 65점 → 10회+ 8점)으로 과유찰에 페널티를 줍니다. `권리` 가 전원 `check` 이고 실거래 매칭이 아파트 10건뿐이라 점수는 `데이터·권리 신뢰도` 항목에서 큰 차이가 나며, `과유찰 주의`(유찰 6회+ 또는 최저가/감정가<15%) 물건은 카드·모달에 경고를 표시합니다.
 - **권리관계 미반영**: 온비드 목록 API에는 선순위 임차인·유치권 정보가 없어, 점수 20점 중 권리 안전도는 항상 10점(`check`)입니다. 공고문·현황조사서·등기부등본 확인이 필요합니다.
 - **보수적 가정**: 예상 낙찰가율 0.92, 수리비·명도비·인수금 0원 — `meta.assumptions` 에 기록. 낙찰 이력 API(온비드 입찰정보) 연동 전까지는 고정 가정값입니다.
 - **유찰 다회차 물건**: 유찰이 10회 이상 누적된 물건은 감정가 대비 최저가율이 1~3%까지 낮게 나옵니다(실제 공매 데이터). 지분물건(`alcYn=Y`)은 제외했습니다.
@@ -184,6 +233,10 @@ python3 -m http.server 8000                        # 로컬 미리보기 → htt
 
 ## 변경 이력
 
+- 2026-12-23 (3차): **주소→좌표 지오코딩 추가**(OpenStreetMap Nominatim 무료·키 불필요, `data/geocode_cache.json` 캐시, 단계적 폴백 `address→dong→sigungu→province`).
+  실데이터 60건 전수 좌표 부여(읍면동 59 · 시군구 1) → `반경 10/20/30/50km` 필터 동작, 카드 거리 표시·상세 모달 좌표 기준 표시, `기준점 거리순` 정렬 추가.
+  **v2 정밀 배점**(거래량·환금성 / 가격·안전마진 / 데이터·권리 신뢰도 / 수익성·투자금 적합도 / 유찰·기일 리스크) + **투자 스타일 프리셋 3종**(`?style=balanced|safe|aggressive`) + **과유찰 주의** 배지·경고 문구.
+  2026-12-23 18:18 KST 온비드·국토부 데이터(물건·시세·거래량)는 그대로 두고 좌표 필드만 보강했습니다.
 - 2026-12-23 (2차): 온비드 공매 + 국토부 아파트 실거래가 **실연동** — 실데이터 60건(`is_sample:false`, 기준 2026-12-23T18:18:16+09:00)으로 교체.
   인증키 인코딩 키(`%` 포함) 대응, `marketBasis`(trades/appraisal) 도입, 시세 미확인 표기, 배너 「실시간 공공데이터 연동 · 온비드 공매 + 국토부 아파트 실거래가」로 변경.
 - 2026-12-23 (1차): Pickle 미니앱(`mini-apps/auction-radar`)을 실제 웹사이트로 재구성해 GitHub Pages에 배포.

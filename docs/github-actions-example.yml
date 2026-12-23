@@ -10,6 +10,10 @@
 #   저장소 → Settings → Secrets and variables → Actions → New repository secret
 #     1) ONBID_API_KEY  : 공공데이터포털 "한국자산관리공사_온비드 부동산 물건목록 조회서비스" 인증키
 #     2) MOLIT_API_KEY  : 공공데이터포털 "국토교통부_아파트 매매 실거래가 상세 자료" 인증키
+#
+# 주소→좌표 지오코딩은 별도 키 없이 OpenStreetMap Nominatim 으로 자동 동작합니다.
+# (선택) KAKAO_REST_API_KEY 또는 VWORLD_API_KEY 를 Secret 으로 추가하면 그 제공자를 우선 사용합니다.
+# 지오코딩 캐시(data/geocode_cache.json)도 함께 커밋해 다음 실행을 빠르게 합니다.
 
 name: 실데이터 갱신 (온비드 공매 + 국토부 실거래가)
 
@@ -49,12 +53,12 @@ jobs:
 
       - name: 변경분 커밋·푸시
         run: |
-          if git diff --quiet -- data/properties.json; then
-            echo "data/properties.json 변경 없음"
+          git add data/properties.json data/geocode_cache.json
+          if git diff --cached --quiet; then
+            echo "data 변경 없음"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/properties.json
           git commit -m "chore(data): 온비드 공매·국토부 실거래가 실데이터 갱신 $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
