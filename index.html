@@ -849,7 +849,7 @@
               <option value="20">20km 이내</option>
               <option value="30">30km 이내</option>
               <option value="50">50km 이내</option>
-              <option value="all">전국</option>
+              <option value="all">전국 전체</option>
             </select>
           </div>
         </div>
@@ -1045,7 +1045,8 @@
     { name: '경상남도', anchors: [[35.2280,128.6810],[35.2342,128.8890],[35.1800,128.1076],[35.3350,129.0370],[34.8800,128.6210],[34.8544,128.4333],[35.0038,128.0640],[35.4100,128.0000],[35.6000,127.7000],[35.4900,128.4800]] },
     { name: '제주특별자치도', anchors: [[33.4996,126.5312],[33.2541,126.5600],[33.4600,126.3300]] }
   ];
-  const REGION_NAMES = PROVINCES.map(p => p.name).concat(['전국']);
+  // 지역 콤보 맨 위에 '전국'(전체 시·도 대상)을 두고, 그 아래 17개 시·도를 나열한다.
+  const REGION_NAMES = ['전국'].concat(PROVINCES.map(p => p.name));
 
   const CHECKLIST = [
     '점유 흔적 확인 (택배·유모차·우편함)',
@@ -1172,6 +1173,28 @@
   let geoBusy = false;
   let lastFocused = null;
 
+  const NATION_HINT_NO_GEO = '전국 전체를 보고 있어요. 내 위치 찾기를 누르면 내 주변 반경(10~50km)으로 좁힐 수 있어요.';
+  const NATION_HINT_WITH_GEO = '전국 전체를 보고 있어요. 반경을 고르면 내 위치 기준 거리로 좁혀요.';
+
+  // 지역 선택(전국/시·도)과 내 위치 유무에 따라 반경 콤보의 라벨·선택 가능 항목을 맞춘다.
+  function syncRadiusOptions() {
+    const nation = selRegion.value === '전국';
+    const provOpt = selRadius.querySelector('option[value="province"]');
+    const allOpt = selRadius.querySelector('option[value="all"]');
+    if (provOpt) provOpt.textContent = nation ? '전국 전체' : '해당 도 전체';
+    if (allOpt) {
+      allOpt.hidden = nation;
+      allOpt.disabled = nation;
+      allOpt.style.display = nation ? 'none' : '';
+    }
+    const distEnabled = !nation || !!userCoord;
+    ['10', '20', '30', '50'].forEach(v => {
+      const o = selRadius.querySelector(`option[value="${v}"]`);
+      if (o) o.disabled = !distEnabled;
+    });
+    selRadius.title = (nation && !userCoord) ? '내 위치 찾기를 누르면 내 주변 거리로 좁힐 수 있어요' : '';
+  }
+
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1188,7 +1211,11 @@
     const out = Object.assign({}, DEFAULT_STATE);
     out.region = REGION_NAMES.includes(s.region) ? s.region : DEFAULT_STATE.region;
     out.radius = validOption(selRadius, s.radius) || DEFAULT_STATE.radius;
-    if (out.region === '전국') out.radius = 'all';
+    if (out.region === '전국') {
+      // 전국은 반경 'province'(전국 전체) 또는 내 위치 기준 km 반경만 사용한다.
+      if (out.radius === 'all') out.radius = 'province';
+      if (out.radius !== 'province' && !userCoord) out.radius = 'province';
+    }
     const b = Number(s.budget);
     out.budget = (isFinite(b) && b >= 500) ? String(Math.min(99999, Math.round(b))) : DEFAULT_STATE.budget;
     const l = Number(s.ltv);
@@ -1208,6 +1235,7 @@
     const st = normalizeState(s);
     selRegion.value = st.region;
     selRadius.value = st.radius;
+    syncRadiusOptions();
     inpBudget.value = st.budget;
     rngLtv.value = st.ltv;
     ltvVal.textContent = st.ltv + '%';
@@ -1448,8 +1476,11 @@
     const safeOnly = chkSafe.checked;
     const sortBy = selSort.value;
 
-    const rLabel = radius === 'province' ? '해당 도 전체' : (radius === 'all' ? '전국' : `반경 ${radius}km`);
-    resultHeading.textContent = favOnly ? '관심 물건 목록' : `${region === '전국' ? '전국' : region} · ${rLabel}`;
+    const isNation = region === '전국';
+    const rLabel = isNation
+      ? (radius === 'province' || radius === 'all' ? '전체' : `반경 ${radius}km`)
+      : (radius === 'province' ? '해당 도 전체' : (radius === 'all' ? '전국 전체' : `반경 ${radius}km`));
+    resultHeading.textContent = favOnly ? '관심 물건 목록' : `${region} · ${rLabel}`;
 
     const rows = [];
     for (const item of ITEMS) {
@@ -1457,12 +1488,15 @@
       if (!m) continue;
       if (favOnly && !isFav(item.id)) continue;
       if (!favOnly) {
-        if (radius === 'all' || region === '전국') {
-          // 전국 통과
+        if (radius === 'all') {
+          // 전국 전체 통과 (기존 radius=all 링크 호환)
         } else if (radius === 'province') {
-          if (item.region !== region) continue;
+          // 전국이면 모든 시·도 통과, 시·도를 고르면 해당 시·도만
+          if (!isNation && item.region !== region) continue;
         } else {
-          // 내 위치가 있으면 내 위치 기준 반경, 없으면(URL·지역 선택) 해당 시·도 기준점 기준 + 같은 시·도만
+          // km 반경: 내 위치가 있으면 내 위치 기준(전국이면 전국 물건 대상),
+          // 없으면 해당 시·도 기준점 기준 + 같은 시·도만 (전국에서는 내 위치가 없으면 반경을 고를 수 없다)
+          if (isNation && !userCoord) continue;
           if (!userCoord && item.region !== region) continue;
           if (m.distKm == null || m.distKm > Number(radius)) continue;
         }
@@ -1703,6 +1737,7 @@
       selRegion.value = '경기도';
       selRadius.value = 'province';
       userCoord = null;
+      syncRadiusOptions();
       locStatus.textContent = '';
       showGeoNotice(code === 1
         ? '위치 권한이 없어 경기도 전체를 보여드려요.'
@@ -1734,6 +1769,7 @@
         const p = nearestProvince(latitude, longitude);
         selRegion.value = p.name;
         selRadius.value = 'province';
+        syncRadiusOptions();
         hideGeoNotice();
         locStatus.textContent = `현재 위치 기준 · ${p.name}`;
         persist({ url: !initial });
@@ -1815,13 +1851,16 @@
 
   selRegion.addEventListener('change', () => {
     if (selRegion.value === '전국') {
-      selRadius.value = 'all';
-    } else if (selRadius.value === 'all') {
+      // 전국: 전체 시·도를 대상으로. 내 위치를 알고 있으면 반경 10~50km로 좁힐 수 있다.
       selRadius.value = 'province';
+      locStatus.textContent = userCoord ? NATION_HINT_WITH_GEO : NATION_HINT_NO_GEO;
+    } else {
+      userCoord = null;
+      if (selRadius.value === 'all') selRadius.value = 'province';
+      locStatus.textContent = '';
     }
-    userCoord = null;
     hideGeoNotice();
-    locStatus.textContent = '';
+    syncRadiusOptions();
     commit();
   });
 
@@ -1900,21 +1939,28 @@
   // ── 시작 ─────────────────────────────────────────────
   async function start() {
     const urlState = readUrlState();
+    const stored = readStoredState();
+    const hasStored = Object.keys(stored).length > 0;
     if (urlState) {
       applyState(Object.assign({}, DEFAULT_STATE, urlState));
       locStatus.textContent = '';
       hideGeoNotice();
       persist({ url: false });
     } else {
-      applyState(Object.assign({}, DEFAULT_STATE, readStoredState()));
-      locStatus.textContent = '현재 위치를 확인하고 있어요…';
+      applyState(Object.assign({}, DEFAULT_STATE, stored));
+      locStatus.textContent = hasStored ? '' : '현재 위치를 확인하고 있어요…';
     }
 
     await loadData();
     renderDataMeta();
     render();
 
-    if (!urlState) locate({ initial: true });
+    if (!urlState && !hasStored) {
+      // 첫 방문: 자동 위치 조회 성공 시 해당 시·도 + 해당 도 전체, 거부/실패 시 경기도 전체
+      locate({ initial: true });
+    } else if (selRegion.value === '전국' && !userCoord) {
+      locStatus.textContent = NATION_HINT_NO_GEO;
+    }
   }
 
   start();
