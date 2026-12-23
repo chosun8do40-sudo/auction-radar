@@ -2,8 +2,8 @@
   "meta": {
     "is_sample": false,
     "molit_linked": true,
-    "updated_at": "2026-12-23T18:18:16+09:00",
-    "source_note": "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. 법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. 좌표는 지번 주소를 OpenStreetMap Nominatim 지오코딩으로 부여(60/60건, 지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 해석 기준을 기록). 권리관계는 공고문·등기부등본 확인 필요.",
+    "updated_at": "2026-12-24T00:00:12+09:00",
+    "source_note": "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. 법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. 좌표는 지번 주소를 지오코딩해 부여하며(지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 기준 기록), 반경 km 필터는 이 좌표를 기준으로 동작. 권리관계는 공고문·등기부등본 확인 필요.",
     "source_label": "온비드 공매 + 국토부 아파트 실거래가 연동",
     "generator": "scripts/fetch_public_data.py",
     "sources": [
@@ -28,6 +28,7 @@
       "skipped_no_price": 0,
       "skipped_period": 0,
       "matched_trades": 10,
+      "with_thumb": 59,
       "emitted": 60,
       "regions": 16,
       "onbid_raw_total": 14000
@@ -54,6 +55,7 @@
       "type": "오피스텔",
       "lat": 37.612259,
       "lng": 127.159828,
+      "coordBasis": "dong",
       "appraisal": 29500,
       "minBid": 295,
       "market": null,
@@ -70,7 +72,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999575&onbidPbancNo=907401&pbctNo=10105179&pbctCdtnNo=6223778",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101111&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-06615-001-6240945",
@@ -82,6 +84,7 @@
       "type": "오피스텔",
       "lat": 37.539831,
       "lng": 127.146611,
+      "coordBasis": "dong",
       "appraisal": 14700,
       "minBid": 294,
       "market": null,
@@ -98,7 +101,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2007564&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240945",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111512&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-06090-001-6240943",
@@ -110,6 +113,7 @@
       "type": "오피스텔",
       "lat": 37.43068,
       "lng": 127.13358,
+      "coordBasis": "dong",
       "appraisal": 19900,
       "minBid": 398,
       "market": null,
@@ -126,7 +130,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004660&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240943",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111519&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-09328-001-6240937",
@@ -138,6 +142,7 @@
       "type": "빌라",
       "lat": 37.43321,
       "lng": 127.21611,
+      "coordBasis": "dong",
       "appraisal": 12700,
       "minBid": 254,
       "market": null,
@@ -154,7 +159,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10109281&pbctCdtnNo=6240937",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111515&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-06872-001-6222405",
@@ -166,6 +171,7 @@
       "type": "빌라",
       "lat": 36.36142,
       "lng": 127.454442,
+      "coordBasis": "dong",
       "appraisal": 6400,
       "minBid": 128,
       "market": null,
@@ -182,7 +188,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10105159&pbctCdtnNo=6222405",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17100516&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2023-05189-012-6297294",
@@ -194,6 +200,7 @@
       "type": "빌라",
       "lat": 37.60178,
       "lng": 127.1054,
+      "coordBasis": "dong",
       "appraisal": 9500,
       "minBid": 285,
       "market": null,
@@ -210,7 +217,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004922&onbidPbancNo=915759&pbctNo=10109281&pbctCdtnNo=6297294",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17134367&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-04540-001-6244079",
@@ -222,6 +229,7 @@
       "type": "오피스텔",
       "lat": 37.494585,
       "lng": 126.884548,
+      "coordBasis": "dong",
       "appraisal": 12400,
       "minBid": 372,
       "market": null,
@@ -238,7 +246,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1999704&onbidPbancNo=909295&pbctNo=10105313&pbctCdtnNo=6244079",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17112394&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-09328-001-6240921",
@@ -250,6 +258,7 @@
       "type": "빌라",
       "lat": 37.43321,
       "lng": 127.21611,
+      "coordBasis": "dong",
       "appraisal": 12700,
       "minBid": 381,
       "market": null,
@@ -266,7 +275,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1906220&onbidPbancNo=909258&pbctNo=10105179&pbctCdtnNo=6240921",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111515&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-06872-001-6222378",
@@ -278,6 +287,7 @@
       "type": "빌라",
       "lat": 36.36142,
       "lng": 127.454442,
+      "coordBasis": "dong",
       "appraisal": 6400,
       "minBid": 192,
       "market": null,
@@ -294,7 +304,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1893177&onbidPbancNo=907406&pbctNo=10101478&pbctCdtnNo=6222378",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17100516&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-05505-004-6296523",
@@ -306,6 +316,7 @@
       "type": "빌라",
       "lat": 35.817383,
       "lng": 127.122649,
+      "coordBasis": "dong",
       "appraisal": 3500,
       "minBid": 245,
       "market": null,
@@ -322,7 +333,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004229&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296523",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17134057&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-01266-011-6259157",
@@ -334,6 +345,7 @@
       "type": "아파트",
       "lat": 36.353728,
       "lng": 127.344977,
+      "coordBasis": "dong",
       "appraisal": 6100,
       "minBid": 610,
       "market": 8434,
@@ -350,7 +362,7 @@
       "year": 2012,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2008617&onbidPbancNo=911254&pbctNo=10109235&pbctCdtnNo=6259157",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17118696&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-09283-001-6296402",
@@ -362,6 +374,7 @@
       "type": "오피스텔",
       "lat": 35.156999,
       "lng": 129.058582,
+      "coordBasis": "dong",
       "appraisal": 4200,
       "minBid": 420,
       "market": null,
@@ -378,7 +391,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2011170&onbidPbancNo=915632&pbctNo=10109263&pbctCdtnNo=6296402",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17133967&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-09567-001-6225044",
@@ -390,6 +403,7 @@
       "type": "아파트",
       "lat": 35.53487,
       "lng": 129.31199,
+      "coordBasis": "dong",
       "appraisal": 12300,
       "minBid": 1230,
       "market": 22996,
@@ -406,7 +420,7 @@
       "year": 2009,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2015384&onbidPbancNo=907420&pbctNo=10105246&pbctCdtnNo=6225044",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101382&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-13637-001-6224625",
@@ -418,6 +432,7 @@
       "type": "오피스텔",
       "lat": 37.48447,
       "lng": 126.48626,
+      "coordBasis": "dong",
       "appraisal": 19700,
       "minBid": 1970,
       "market": null,
@@ -434,7 +449,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037112&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224625",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101556&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2023-03690-006-6226019",
@@ -446,6 +461,7 @@
       "type": "오피스텔",
       "lat": 35.218179,
       "lng": 126.849149,
+      "coordBasis": "dong",
       "appraisal": 8300,
       "minBid": 830,
       "market": null,
@@ -462,7 +478,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226019",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101838&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-13637-002-6224626",
@@ -474,6 +490,7 @@
       "type": "오피스텔",
       "lat": 37.48447,
       "lng": 126.48626,
+      "coordBasis": "dong",
       "appraisal": 19700,
       "minBid": 1970,
       "market": null,
@@ -490,7 +507,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037439&onbidPbancNo=907434&pbctNo=10105216&pbctCdtnNo=6224626",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101574&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-03237-001-6296727",
@@ -502,6 +519,7 @@
       "type": "빌라",
       "lat": 35.42599,
       "lng": 128.83679,
+      "coordBasis": "dong",
       "appraisal": 5100,
       "minBid": 510,
       "market": null,
@@ -518,7 +536,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1998269&onbidPbancNo=915670&pbctNo=10105174&pbctCdtnNo=6296727",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17134213&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-00566-001-6208443",
@@ -530,6 +548,7 @@
       "type": "아파트",
       "lat": 34.97459,
       "lng": 127.588891,
+      "coordBasis": "dong",
       "appraisal": 5500,
       "minBid": 550,
       "market": null,
@@ -546,7 +565,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208443",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093952&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-11719-001-6205290",
@@ -558,6 +577,7 @@
       "type": "아파트",
       "lat": 35.5686,
       "lng": 129.34695,
+      "coordBasis": "dong",
       "appraisal": 29500,
       "minBid": 2950,
       "market": null,
@@ -574,7 +594,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2030266&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205290",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093329&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-15372-001-6205306",
@@ -586,6 +606,7 @@
       "type": "오피스텔",
       "lat": 35.163502,
       "lng": 129.17447,
+      "coordBasis": "dong",
       "appraisal": 68600,
       "minBid": 6860,
       "market": null,
@@ -602,7 +623,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042920&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205306",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093174&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-03826-005-6207584",
@@ -614,6 +635,7 @@
       "type": "빌라",
       "lat": 37.449345,
       "lng": 126.708084,
+      "coordBasis": "dong",
       "appraisal": 14800,
       "minBid": 1480,
       "market": null,
@@ -630,7 +652,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1935450&onbidPbancNo=905847&pbctNo=10101531&pbctCdtnNo=6207584",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17094008&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-16044-001-6205313",
@@ -642,6 +664,7 @@
       "type": "빌라",
       "lat": 35.226442,
       "lng": 129.14787,
+      "coordBasis": "dong",
       "appraisal": 9000,
       "minBid": 900,
       "market": null,
@@ -658,7 +681,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2042201&onbidPbancNo=905818&pbctNo=10101466&pbctCdtnNo=6205313",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093273&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-15604-001-6221770",
@@ -670,6 +693,7 @@
       "type": "아파트",
       "lat": 35.858357,
       "lng": 127.126752,
+      "coordBasis": "dong",
       "appraisal": 15600,
       "minBid": 1560,
       "market": 14192,
@@ -686,7 +710,7 @@
       "year": 1994,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1942517&onbidPbancNo=907354&pbctNo=10101457&pbctCdtnNo=6221770",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17100221&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-05512-001-6333242",
@@ -698,6 +722,7 @@
       "type": "빌라",
       "lat": 35.99147,
       "lng": 128.25212,
+      "coordBasis": "dong",
       "appraisal": 2973,
       "minBid": 297,
       "market": null,
@@ -714,7 +739,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2004895&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333242",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17151480&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-11801-006-6226068",
@@ -726,6 +751,7 @@
       "type": "빌라",
       "lat": 35.274677,
       "lng": 126.504198,
+      "coordBasis": "sigungu",
       "appraisal": 8404,
       "minBid": 840,
       "market": null,
@@ -742,7 +768,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2040737&onbidPbancNo=907466&pbctNo=10105290&pbctCdtnNo=6226068",
-      "coordBasis": "sigungu"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101870&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-02412-003-6208449",
@@ -754,6 +780,7 @@
       "type": "빌라",
       "lat": 35.136278,
       "lng": 126.926171,
+      "coordBasis": "dong",
       "appraisal": 7919,
       "minBid": 792,
       "market": null,
@@ -770,7 +797,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026374&onbidPbancNo=905867&pbctNo=10101538&pbctCdtnNo=6208449",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093953&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-10541-001-6332283",
@@ -782,6 +809,7 @@
       "type": "빌라",
       "lat": 36.723949,
       "lng": 127.535471,
+      "coordBasis": "dong",
       "appraisal": 2464,
       "minBid": 246,
       "market": null,
@@ -798,7 +826,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2018636&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332283",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17151082&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2022-0700-032304-6256713",
@@ -810,6 +838,7 @@
       "type": "오피스텔",
       "lat": 35.88399,
       "lng": 128.62359,
+      "coordBasis": "dong",
       "appraisal": 14700,
       "minBid": 2800,
       "market": null,
@@ -826,7 +855,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608282&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256713",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=12910897&atchSn=1&hashCrpsNo=HFCEFKGIEOGCGKCDOEHDDMJDGALPNNMMDGFEGNDNLNDBBIKGCGMBEAOMPPOCEAHB&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2022-0700-032302-6256715",
@@ -838,6 +867,7 @@
       "type": "오피스텔",
       "lat": 35.88399,
       "lng": 128.62359,
+      "coordBasis": "dong",
       "appraisal": 16500,
       "minBid": 3240,
       "market": null,
@@ -854,7 +884,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1608280&onbidPbancNo=911052&pbctNo=10113128&pbctCdtnNo=6256715",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=12910903&atchSn=1&hashCrpsNo=HFCEFKGIEOGCGKCDOEHDDMJDGALPNNMMDGFEGNDNLNDBBIKGCGMBEAOMPPOCEAHB&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-10158-001-6242053",
@@ -866,6 +896,7 @@
       "type": "아파트",
       "lat": 35.211427,
       "lng": 128.796673,
+      "coordBasis": "dong",
       "appraisal": 14200,
       "minBid": 2840,
       "market": null,
@@ -882,7 +913,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10109308&pbctCdtnNo=6242053",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111737&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-15143-001-6240692",
@@ -894,6 +925,7 @@
       "type": "아파트",
       "lat": 35.224064,
       "lng": 129.113561,
+      "coordBasis": "dong",
       "appraisal": 26700,
       "minBid": 5340,
       "market": 28072,
@@ -910,7 +942,7 @@
       "year": 1992,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2038669&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240692",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111316&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-11344-001-6240053",
@@ -922,6 +954,7 @@
       "type": "아파트",
       "lat": 36.325743,
       "lng": 127.394653,
+      "coordBasis": "dong",
       "appraisal": 43200,
       "minBid": 8640,
       "market": 40132,
@@ -938,7 +971,7 @@
       "year": 2008,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2026168&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240053",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111232&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-15180-001-6240694",
@@ -950,6 +983,7 @@
       "type": "아파트",
       "lat": 35.215872,
       "lng": 129.07023,
+      "coordBasis": "dong",
       "appraisal": 22800,
       "minBid": 4560,
       "market": null,
@@ -966,7 +1000,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2035171&onbidPbancNo=909230&pbctNo=10109263&pbctCdtnNo=6240694",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111318&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-06415-003-6243073",
@@ -978,6 +1012,7 @@
       "type": "빌라",
       "lat": 37.495644,
       "lng": 128.439261,
+      "coordBasis": "dong",
       "appraisal": 9798,
       "minBid": 1960,
       "market": null,
@@ -994,7 +1029,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2016802&onbidPbancNo=909289&pbctNo=10109341&pbctCdtnNo=6243073",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111985&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2023-03690-006-6225936",
@@ -1006,6 +1041,7 @@
       "type": "오피스텔",
       "lat": 35.218179,
       "lng": 126.849149,
+      "coordBasis": "dong",
       "appraisal": 8300,
       "minBid": 1660,
       "market": null,
@@ -1022,7 +1058,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2064575&onbidPbancNo=907466&pbctNo=10105289&pbctCdtnNo=6225936",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17101838&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-00566-001-6208361",
@@ -1034,6 +1070,7 @@
       "type": "아파트",
       "lat": 34.97459,
       "lng": 127.588891,
+      "coordBasis": "dong",
       "appraisal": 5500,
       "minBid": 1100,
       "market": null,
@@ -1050,7 +1087,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1968498&onbidPbancNo=905867&pbctNo=10101537&pbctCdtnNo=6208361",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17093952&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2024-05660-003-6240027",
@@ -1062,6 +1099,7 @@
       "type": "빌라",
       "lat": 36.813863,
       "lng": 127.153387,
+      "coordBasis": "dong",
       "appraisal": 5667,
       "minBid": 1133,
       "market": null,
@@ -1078,7 +1116,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2021303&onbidPbancNo=909192&pbctNo=10109235&pbctCdtnNo=6240027",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111208&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-10158-001-6242002",
@@ -1090,6 +1128,7 @@
       "type": "아파트",
       "lat": 35.211427,
       "lng": 128.796673,
+      "coordBasis": "dong",
       "appraisal": 14200,
       "minBid": 4260,
       "market": null,
@@ -1106,7 +1145,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2019407&onbidPbancNo=909283&pbctNo=10105174&pbctCdtnNo=6242002",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17111737&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2023-0300-012428-6329693",
@@ -1118,6 +1157,7 @@
       "type": "아파트",
       "lat": 37.45878,
       "lng": 126.679789,
+      "coordBasis": "dong",
       "appraisal": 25200,
       "minBid": 7730,
       "market": null,
@@ -1134,7 +1174,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658157&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329693",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=13719766&atchSn=3&hashCrpsNo=JPLDDBMJILIJLDHINIGFAKGDODFNKJEJKNHDNAKPOJBOLNFEBLIHEPPNOKDPFNGI&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2023-0300-012423-6329692",
@@ -1146,6 +1186,7 @@
       "type": "아파트",
       "lat": 37.45878,
       "lng": 126.679789,
+      "coordBasis": "dong",
       "appraisal": 21400,
       "minBid": 6570,
       "market": null,
@@ -1162,7 +1203,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1658149&onbidPbancNo=920363&pbctNo=10133419&pbctCdtnNo=6329692",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=13719758&atchSn=3&hashCrpsNo=JPLDDBMJILIJLDHINIGFAKGDODFNKJEJKNHDNAKPOJBOLNFEBLIHEPPNOKDPFNGI&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-1200-069779-6322040",
@@ -1174,6 +1215,7 @@
       "type": "아파트",
       "lat": 35.848014,
       "lng": 129.103217,
+      "coordBasis": "dong",
       "appraisal": 21000,
       "minBid": 7200,
       "market": null,
@@ -1190,7 +1232,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090381&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322040",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17145241&atchSn=1&hashCrpsNo=AGNMKLFIFHFHNNENNJEGOAGEPKKEPDFECBPFKFAKKCMOLEHOOBOBPHMONIABEMON&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-1200-069781-6322038",
@@ -1202,6 +1244,7 @@
       "type": "아파트",
       "lat": 35.848014,
       "lng": 129.103217,
+      "coordBasis": "dong",
       "appraisal": 20000,
       "minBid": 7000,
       "market": null,
@@ -1218,7 +1261,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2090383&onbidPbancNo=918950&pbctNo=10130473&pbctCdtnNo=6322038",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17145239&atchSn=1&hashCrpsNo=AGNMKLFIFHFHNNENNJEGOAGEPKKEPDFECBPFKFAKKCMOLEHOOBOBPHMONIABEMON&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-02208-004-6259643",
@@ -1230,6 +1273,7 @@
       "type": "아파트",
       "lat": 37.491152,
       "lng": 126.783869,
+      "coordBasis": "dong",
       "appraisal": 15800,
       "minBid": 6320,
       "market": null,
@@ -1246,7 +1290,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1980336&onbidPbancNo=911274&pbctNo=10109295&pbctCdtnNo=6259643",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17118987&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-16948-001-6261213",
@@ -1258,6 +1302,7 @@
       "type": "아파트",
       "lat": 37.475325,
       "lng": 126.886395,
+      "coordBasis": "dong",
       "appraisal": 13400,
       "minBid": 5360,
       "market": null,
@@ -1274,7 +1319,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2049775&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261213",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17119563&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-11391-001-6261186",
@@ -1286,6 +1331,7 @@
       "type": "아파트",
       "lat": 37.934161,
       "lng": 127.22722,
+      "coordBasis": "dong",
       "appraisal": 7600,
       "minBid": 3040,
       "market": 7450,
@@ -1302,7 +1348,7 @@
       "year": 2003,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2033283&onbidPbancNo=911294&pbctNo=10109383&pbctCdtnNo=6261186",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17119561&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-18154-001-6258403",
@@ -1314,6 +1360,7 @@
       "type": "아파트",
       "lat": 37.530043,
       "lng": 127.031335,
+      "coordBasis": "dong",
       "appraisal": 573000,
       "minBid": 229200,
       "market": null,
@@ -1330,7 +1377,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054938&onbidPbancNo=911230&pbctNo=10109281&pbctCdtnNo=6258403",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17118294&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-18191-005-6266226",
@@ -1342,6 +1389,7 @@
       "type": "아파트",
       "lat": 36.961679,
       "lng": 127.489832,
+      "coordBasis": "dong",
       "appraisal": 5100,
       "minBid": 2040,
       "market": 5875,
@@ -1358,7 +1406,7 @@
       "year": 2004,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054865&onbidPbancNo=911816&pbctNo=10101518&pbctCdtnNo=6266226",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17121351&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-1100-086135-6327841",
@@ -1370,6 +1418,7 @@
       "type": "오피스텔",
       "lat": 36.91614,
       "lng": 126.73652,
+      "coordBasis": "dong",
       "appraisal": 213660,
       "minBid": 95000,
       "market": null,
@@ -1386,7 +1435,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132282&pbctCdtnNo=6327841",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=16652329&atchSn=1&hashCrpsNo=MNEFGAJNAGGCLENJKHCIMMBKONBIFHJMFMCKPKALJJOCLAOKDHAMCLKJIJPOBMGD&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2025-1100-086135-6327840",
@@ -1398,6 +1447,7 @@
       "type": "오피스텔",
       "lat": 36.91614,
       "lng": 126.73652,
+      "coordBasis": "dong",
       "appraisal": 213660,
       "minBid": 103690,
       "market": null,
@@ -1414,7 +1464,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1952184&onbidPbancNo=919887&pbctNo=10132281&pbctCdtnNo=6327840",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=16652329&atchSn=1&hashCrpsNo=MNEFGAJNAGGCLENJKHCIMMBKONBIFHJMFMCKPKALJJOCLAOKDHAMCLKJIJPOBMGD&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-02260-001-6275196",
@@ -1426,6 +1476,7 @@
       "type": "오피스텔",
       "lat": 35.21712,
       "lng": 128.58357,
+      "coordBasis": "dong",
       "appraisal": 6500,
       "minBid": 3250,
       "market": null,
@@ -1442,7 +1493,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1982368&onbidPbancNo=913406&pbctNo=10109308&pbctCdtnNo=6275196",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17126628&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-16119-003-6275911",
@@ -1454,6 +1505,7 @@
       "type": "빌라",
       "lat": 35.55899,
       "lng": 129.3444,
+      "coordBasis": "dong",
       "appraisal": 232,
       "minBid": 116,
       "market": null,
@@ -1470,7 +1522,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2044918&onbidPbancNo=913466&pbctNo=10109263&pbctCdtnNo=6275911",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17126857&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-1100-060709-6270999",
@@ -1482,6 +1534,7 @@
       "type": "오피스텔",
       "lat": 35.53487,
       "lng": 129.31199,
+      "coordBasis": "dong",
       "appraisal": 1887200,
       "minBid": 1000000,
       "market": null,
@@ -1498,7 +1551,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2076716&onbidPbancNo=912430&pbctNo=10116389&pbctCdtnNo=6270999",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17123491&atchSn=1&hashCrpsNo=PPBNCLEMKNEKMMDBLOGIAKJPGLOCGHPOIHBLCEMKFAMADGANBNKJPOCFDBEBAHMP&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-18191-001-6332305",
@@ -1510,6 +1563,7 @@
       "type": "아파트",
       "lat": 36.961679,
       "lng": 127.489832,
+      "coordBasis": "dong",
       "appraisal": 5100,
       "minBid": 3060,
       "market": 5875,
@@ -1526,7 +1580,7 @@
       "year": 2004,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2054788&onbidPbancNo=920767&pbctNo=10113726&pbctCdtnNo=6332305",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17151072&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-1200-068309-6313522",
@@ -1538,6 +1592,7 @@
       "type": "오피스텔",
       "lat": 37.372798,
       "lng": 127.9342,
+      "coordBasis": "dong",
       "appraisal": 8900,
       "minBid": 5424,
       "market": null,
@@ -1554,7 +1609,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2088313&onbidPbancNo=917545&pbctNo=10127369&pbctCdtnNo=6313522",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17141112&atchSn=1&hashCrpsNo=BAEGNILOJIIOJHLKHNOFMPCHGILIHBJFDCKGNJPIJEBOCNIOGGAJCPBOKGGFNOPP&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-14173-001-6296527",
@@ -1566,6 +1621,7 @@
       "type": "아파트",
       "lat": 35.958229,
       "lng": 126.973757,
+      "coordBasis": "dong",
       "appraisal": 8500,
       "minBid": 5950,
       "market": null,
@@ -1582,7 +1638,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2032783&onbidPbancNo=915637&pbctNo=10109118&pbctCdtnNo=6296527",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17134043&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2024-0100-008875-6308101",
@@ -1594,6 +1650,7 @@
       "type": "빌라",
       "lat": 33.484188,
       "lng": 126.59935,
+      "coordBasis": "dong",
       "appraisal": 34800,
       "minBid": 24580,
       "market": null,
@@ -1610,7 +1667,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1746873&onbidPbancNo=917138&pbctNo=10126515&pbctCdtnNo=6308101",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=14622450&atchSn=1&hashCrpsNo=HFCEFKGIEOGCGKCDOEHDDMJDGALPNNMMDGFEGNDNLNDBBIKGCGMBEAOMPPOCEAHB&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2024-0900-068566-6314570",
@@ -1622,6 +1679,7 @@
       "type": "오피스텔",
       "lat": 35.848014,
       "lng": 129.103217,
+      "coordBasis": "dong",
       "appraisal": 5500,
       "minBid": 4000,
       "market": null,
@@ -1638,7 +1696,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1814657&onbidPbancNo=917798&pbctNo=10127980&pbctCdtnNo=6314570",
-      "coordBasis": "dong"
+      "thumb": null
     },
     {
       "id": "onbid-2026-03223-001-6319020",
@@ -1650,6 +1708,7 @@
       "type": "아파트",
       "lat": 36.907842,
       "lng": 127.223124,
+      "coordBasis": "dong",
       "appraisal": 7200,
       "minBid": 6480,
       "market": 8100,
@@ -1666,7 +1725,7 @@
       "year": 1996,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10109235&pbctCdtnNo=6319020",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17143633&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-03223-001-6318997",
@@ -1678,6 +1737,7 @@
       "type": "아파트",
       "lat": 36.907842,
       "lng": 127.223124,
+      "coordBasis": "dong",
       "appraisal": 7200,
       "minBid": 7200,
       "market": 8100,
@@ -1694,7 +1754,7 @@
       "year": 1996,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2009816&onbidPbancNo=918440&pbctNo=10105160&pbctCdtnNo=6318997",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17143633&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     },
     {
       "id": "onbid-2026-14794-001-6333290",
@@ -1706,6 +1766,7 @@
       "type": "빌라",
       "lat": 35.873377,
       "lng": 128.558406,
+      "coordBasis": "dong",
       "appraisal": 24077,
       "minBid": 24077,
       "market": null,
@@ -1722,7 +1783,7 @@
       "year": null,
       "units": null,
       "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=2037963&onbidPbancNo=920802&pbctNo=10111859&pbctCdtnNo=6333290",
-      "coordBasis": "dong"
+      "thumb": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17151439&atchSn=2&hashCrpsNo=APJAONJNCNOIBNOKBHAJOOGOFIBJHGFBLDFCINIKIFNAOCEPJJPBNHFOIINCDDGN&downloadImageKind=THNL_NM"
     }
   ]
 }

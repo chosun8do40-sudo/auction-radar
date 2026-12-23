@@ -531,6 +531,41 @@
     justify-content: space-between;
     gap: 12px;
   }
+  .item-media {
+    flex: 0 0 auto;
+    width: 104px;
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--fill);
+    color: var(--faint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .item-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .thumb-ph {
+    display: none;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .is-empty > .thumb-ph,
+  .is-empty .thumb-ph { display: block; }
+  .is-empty > img,
+  .is-empty img { display: none; }
+  @media (max-width: 480px) {
+    .item-top { gap: 10px; }
+    .item-media { width: 76px; border-radius: 12px; }
+    .item-media .thumb-ph { width: 24px; height: 24px; }
+    .score-box { min-width: 56px; }
+    .score-num { font-size: 25px; }
+  }
   .item-main { min-width: 0; flex: 1; }
   .item-tags {
     display: flex;
@@ -689,6 +724,37 @@
     font-size: 13px;
     color: var(--quiet);
   }
+  .sheet-photo {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 260px;
+    border-radius: var(--radius-part);
+    overflow: hidden;
+    background: var(--fill);
+    color: var(--faint);
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sheet-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .sheet-photo .thumb-ph {
+    width: 40px;
+    height: 40px;
+  }
+  .sheet-photo .ph-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--faint);
+  }
+  .sheet-photo:not(.is-empty) .ph-label { display: none; }
   .close-btn {
     appearance: none;
     border: 0;
@@ -1501,6 +1567,20 @@
 
   function isFav(id) { return store.get('fav_' + id, 'false') === 'true'; }
 
+  // 썸네일이 없거나 로드에 실패했을 때 보여 줄 중립 플레이스홀더(집 아이콘)
+  const THUMB_PH_SVG = '<svg class="thumb-ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg>';
+
+  function attachThumbFallback(root) {
+    if (!root) return;
+    root.querySelectorAll('img.thumb-img').forEach(img => {
+      img.addEventListener('error', () => {
+        const box = img.closest('.item-media, .sheet-photo');
+        if (box) box.classList.add('is-empty');
+        img.remove();
+      });
+    });
+  }
+
   function renderDataMeta() {
     if (!dataMeta) return;
     const stamp = META.updated_at ? String(META.updated_at).replace('T', ' ').slice(0, 10) : '';
@@ -1624,6 +1704,10 @@
       return `
         <article class="item" data-id="${escAttr(item.id)}" tabindex="0" role="button" aria-label="${escAttr(item.title)} 상세 보기">
           <div class="item-top">
+            <div class="item-media${item.thumb ? '' : ' is-empty'}">
+              ${THUMB_PH_SVG}
+              ${item.thumb ? `<img class="thumb-img" src="${escAttr(item.thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+            </div>
             <div class="item-main">
               <div class="item-tags">
                 ${overFailTag}
@@ -1658,6 +1742,7 @@
         </article>
       `;
     }).join('');
+    attachThumbFallback(listEl);
   }
 
   function openDetail(id) {
@@ -1702,6 +1787,12 @@
       : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
 
     sheetBody.innerHTML = `
+      <div class="sheet-photo${item.thumb ? '' : ' is-empty'}">
+        ${THUMB_PH_SVG}
+        ${item.thumb ? `<img class="thumb-img" src="${escAttr(item.thumb)}" alt="${escAttr(item.title)} 사진" decoding="async" referrerpolicy="no-referrer">` : ''}
+        <span class="ph-label">사진 없음</span>
+      </div>
+
       <div class="subcard">
         <h3>매력점수 ${m.score}점 (${m.grade}등급) · ${esc(m.styleLabel)}</h3>
         ${bars.map(b => `
@@ -1754,6 +1845,7 @@
         store.set(`chk_${iid}_${idx}`, el.checked);
       });
     });
+    attachThumbFallback(sheetBody);
 
     document.getElementById('btnSheetFav').addEventListener('click', () => {
       const next = !isFav(id);
@@ -1888,7 +1980,8 @@
       note: cleanNote(it.note),
       year: it.year == null ? null : Number(it.year),
       units: it.units == null ? null : Number(it.units),
-      sourceUrl: it.sourceUrl || null
+      sourceUrl: it.sourceUrl || null,
+      thumb: (typeof it.thumb === 'string' && /^https?:\/\//i.test(it.thumb.trim())) ? it.thumb.trim() : null
     }));
   }
 

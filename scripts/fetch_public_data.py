@@ -38,6 +38,7 @@
   - 법원 경매는 무료 공식 오픈 API가 없다. 이 스크립트는 온비드 "공매" 물건을 다루며 법원 경매 사건이 아니다.
   - 온비드 목록 API는 좌표를 주지 않으므로 지번 주소를 지오코딩해 lat/lng 를 채운다.
     OSM 한국 지번 데이터는 대부분 읍면동 중심으로 해석되므로 coordBasis 를 함께 저장해 정직하게 표시한다.
+  - 온비드 `thnlImgUrlAdr`(썸네일 이미지 URL)을 각 물건의 `thumb` 필드로 저장한다(유효한 http/https만, 상대경로는 온비드 도메인 부착).
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
 """
 
@@ -157,6 +158,8 @@ ONBID_DETAIL_URL = (
     "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do"
     "?onbidCltrno={onbidCltrno}&onbidPbancNo={onbidPbancNo}&pbctNo={pbctNo}&pbctCdtnNo={pbctCdtnNo}"
 )
+ONBID_BASE_URL = "https://www.onbid.co.kr"
+THUMB_EMPTY_VALUES = {"", "-", "null", "none", "undefined"}
 
 ASSUMPTIONS = {
     "est_bid_ratio": 0.92,
@@ -230,6 +233,30 @@ def clean_int(v: Any) -> int | None:
     if not s or not re.fullmatch(r"-?\d+", s):
         return None
     return int(s)
+
+
+def clean_thumb_url(v: Any) -> str | None:
+    """온비드 목록 응답의 thnlImgUrlAdr 을 프런트용 썸네일 URL 로 정리.
+
+    - 값이 비었거나 '-'(공백 포함) 이면 None.
+    - 상대 경로('/op/...') 는 https://www.onbid.co.kr 를 앞에 붙인다.
+    - http/https 절대 URL 이 아니면 None.
+    """
+    s = str(v or "").strip()
+    if s.lower() in THUMB_EMPTY_VALUES:
+        return None
+    if s.startswith("//"):
+        s = "https:" + s
+    elif s.startswith("/"):
+        s = ONBID_BASE_URL + s
+    s = s.replace(" ", "%20")
+    try:
+        u = urllib.parse.urlsplit(s)
+    except ValueError:
+        return None
+    if u.scheme not in ("http", "https") or not u.netloc:
+        return None
+    return s
 
 
 def clean_float(v: Any) -> float | None:
@@ -865,6 +892,7 @@ class OnbidNorm:
     case_no: str
     source_url: str | None
     price_ratio: float | None
+    thumb: str | None = None
     mcls_nm: str = ""
     scls_nm: str = ""
     stat_cd: str = ""
@@ -912,6 +940,7 @@ def normalize_onbid(raw: dict[str, Any]) -> OnbidNorm | None:
         case_no=cltr_mng_no,
         source_url=source_url,
         price_ratio=price_ratio,
+        thumb=clean_thumb_url(raw.get("thnlImgUrlAdr")),
         mcls_nm=cls_mcls,
         scls_nm=cls_scls,
         stat_cd=str(raw.get("pbctStatCd") or "").strip(),
@@ -1057,6 +1086,7 @@ def build_record(
         "year": year,
         "units": None,
         "sourceUrl": ob.source_url,
+        "thumb": ob.thumb,
     }, ""
 
 
@@ -1154,6 +1184,7 @@ def assemble(
         "skipped_no_price": 0,
         "skipped_period": 0,
         "matched_trades": 0,
+        "with_thumb": 0,
         "emitted": 0,
     }
     records: list[dict[str, Any]] = []
@@ -1176,6 +1207,8 @@ def assemble(
             continue
         if rec["marketBasis"] == "trades":
             counts["matched_trades"] += 1
+        if rec.get("thumb"):
+            counts["with_thumb"] += 1
         rec["_ratio"] = ob.price_ratio if ob.price_ratio is not None else 1.0  # 정렬용 임시키
         records.append(rec)
 
@@ -1278,6 +1311,7 @@ def _fixture_onbid(end_dt: str) -> dict[str, Any]:
                         "pbctStatCd": "0001",
                         "orgNm": "한국자산관리공사",
                         "evcRsbyTrgtCont": "매수자",
+                        "thnlImgUrlAdr": "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=12242123&atchSn=1&hashCrpsNo=TESTHASH&downloadImageKind=THNL_NM",
                     },
                     {
                         "cltrMngNo": "2026-0100-000002",
@@ -1299,6 +1333,7 @@ def _fixture_onbid(end_dt: str) -> dict[str, Any]:
                         "cltrBidEndDt": end_dt,
                         "pbctStatCd": "0001",
                         "orgNm": "코리아신탁주식회사",
+                        "thnlImgUrlAdr": " - ",
                     },
                     {
                         "cltrMngNo": "2026-0100-000003",
@@ -1320,6 +1355,7 @@ def _fixture_onbid(end_dt: str) -> dict[str, Any]:
                         "cltrBidEndDt": end_dt,
                         "pbctStatCd": "0002",
                         "orgNm": "한국자산관리공사",
+                        "thnlImgUrlAdr": "/op/cm/syc/file.do?atchFileLstNo=2&atchSn=1&downloadImageKind=THNL_NM",
                     },
                 ]
             },
@@ -1403,6 +1439,17 @@ def self_test() -> int:
     assert off["region"] == "부산광역시"
     assert apt["lat"] is None and apt["lng"] is None and apt["rights"] == "check"
     assert "onbidCltrno=1000001" in (apt["sourceUrl"] or "")
+
+    # 3-A-1) 썸네일(thumb): 절대 URL 유지 · 상대경로는 온비드 도메인 부착 · '-'/빈값은 None
+    assert clean_thumb_url(None) is None and clean_thumb_url("") is None and clean_thumb_url(" -") is None
+    assert clean_thumb_url("javascript:alert(1)") is None and clean_thumb_url("not a url") is None
+    assert clean_thumb_url(" /op/cm/a.do?x=1 ") == "https://www.onbid.co.kr/op/cm/a.do?x=1"
+    assert clean_thumb_url("//www.onbid.co.kr/b.jpg") == "https://www.onbid.co.kr/b.jpg"
+    assert clean_thumb_url("http://example.com/c.jpg") == "http://example.com/c.jpg"
+    assert apt["thumb"] == ("https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do"
+                           "?atchFileLstNo=12242123&atchSn=1&hashCrpsNo=TESTHASH&downloadImageKind=THNL_NM"), apt["thumb"]
+    assert off["thumb"] == "https://www.onbid.co.kr/op/cm/syc/file.do?atchFileLstNo=2&atchSn=1&downloadImageKind=THNL_NM", off["thumb"]
+    assert counts["with_thumb"] == 2, counts
 
     # 3-B) 온비드 단독 모드(MOLIT 키 없음): 시세·거래량 null, marketBasis appraisal
     items2, counts2 = assemble(onbid_items(payload), [], months=2, max_items=10, today=today, molit_linked=False)
