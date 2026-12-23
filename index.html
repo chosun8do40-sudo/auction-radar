@@ -759,7 +759,8 @@
   }
   .gallery-stage:not(.is-empty) .ph-label { display: none; }
   .gallery-stage.is-empty .gallery-nav,
-  .gallery-stage.is-empty .gallery-count { display: none; }
+  .gallery-stage.is-empty .gallery-count,
+  .gallery-stage.is-empty .gallery-zoom-badge { display: none; }
   .gallery-nav {
     position: absolute;
     top: 50%;
@@ -831,6 +832,36 @@
     opacity: 1;
   }
   .gallery-thumb:active { transform: scale(.96); }
+  .gallery-stage.is-zoomable {
+    cursor: zoom-in;
+  }
+  .gallery-stage.is-zoomable:focus-visible {
+    outline: 2px solid var(--key);
+    outline-offset: -2px;
+  }
+  .gallery-zoom-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px 5px 8px;
+    border-radius: var(--radius-pill);
+    background: rgb(17 18 20 / .62);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .gallery-zoom-badge svg {
+    display: block;
+    width: 13px;
+    height: 13px;
+  }
 
   /* 상세 모달 — 면적·감정평가·권리/임대차·유의사항 */
   .info-block + .info-block {
@@ -1225,6 +1256,203 @@
     .sim-row { font-size: 12.5px; gap: 8px; }
     .sim-row.total { font-size: 14px; }
   }
+
+  /* 사진 확대(라이트박스) 뷰어 */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: none;
+    flex-direction: column;
+    background: rgb(8 9 11 / .95);
+    color: #fff;
+    overscroll-behavior: contain;
+  }
+  .lightbox.open { display: flex; }
+  .lb-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px 16px;
+    flex-shrink: 0;
+  }
+  .lb-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .lb-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lb-count {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgb(255 255 255 / .78);
+  }
+  .lb-btn {
+    appearance: none;
+    border: 0;
+    background: rgb(255 255 255 / .12);
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .lb-btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .lb-btn:active { transform: scale(.95); }
+  .lb-close {
+    width: 44px;
+    height: 44px;
+    padding: 0 0 3px;
+    border-radius: 50%;
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1;
+  }
+  .lb-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: pan-y;
+  }
+  .lb-canvas {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .lb-canvas.is-zoomed {
+    display: block;
+    overflow: auto;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    cursor: grab;
+  }
+  .lb-canvas.is-zoomed.dragging { cursor: grabbing; }
+  .lb-canvas img {
+    display: block;
+    max-width: 96vw;
+    max-height: 86vh;
+    object-fit: contain;
+    border-radius: 6px;
+    user-select: none;
+    -webkit-user-drag: none;
+    cursor: zoom-in;
+  }
+  .lb-canvas.is-zoomed img {
+    max-width: none;
+    max-height: none;
+    margin: 0 auto;
+    border-radius: 0;
+    cursor: zoom-out;
+  }
+  .lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    padding: 0 0 4px;
+    border: 1px solid rgb(255 255 255 / .18);
+    border-radius: 50%;
+    background: rgb(17 18 20 / .62);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    z-index: 2;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .lb-nav:active { transform: translateY(-50%) scale(.94); }
+  .lb-nav.prev { left: 8px; }
+  .lb-nav.next { right: 8px; }
+  .lb-nav[hidden] { display: none; }
+  .lb-bottom {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .lb-tools {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .lb-tool {
+    appearance: none;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgb(255 255 255 / .2);
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / .1);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lb-tool.round {
+    width: 44px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .lb-tool:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .lb-tool:disabled {
+    opacity: .4;
+    cursor: default;
+  }
+  .lb-tool:active:not(:disabled) { transform: scale(.95); }
+  .lb-zoom-level {
+    min-width: 46px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgb(255 255 255 / .9);
+  }
+  .lb-hint {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    text-align: center;
+    color: rgb(255 255 255 / .62);
+  }
+  @media (max-width: 480px) {
+    .lb-top { padding: calc(8px + env(safe-area-inset-top)) 8px 8px 12px; }
+    .lb-title { font-size: 13px; }
+    .lb-nav { width: 40px; height: 40px; font-size: 24px; }
+    .lb-nav.prev { left: 6px; }
+    .lb-nav.next { right: 6px; }
+    .lb-hint { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -1463,6 +1691,33 @@
   </div>
 </div>
 
+<!-- 사진 확대(라이트박스) 뷰어 -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" aria-hidden="true">
+  <div class="lb-top">
+    <div class="lb-heading">
+      <h2 class="lb-title" id="lbTitle"></h2>
+      <span class="lb-count" id="lbCount" aria-live="polite">1 / 1</span>
+    </div>
+    <button class="lb-btn lb-close" id="lbClose" type="button" aria-label="사진 확대 닫기">×</button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button class="lb-btn lb-nav prev" id="lbPrev" type="button" aria-label="이전 사진">‹</button>
+    <div class="lb-canvas" id="lbCanvas">
+      <img id="lbImg" src="" alt="" decoding="async" referrerpolicy="no-referrer">
+    </div>
+    <button class="lb-btn lb-nav next" id="lbNext" type="button" aria-label="다음 사진">›</button>
+  </div>
+  <div class="lb-bottom">
+    <div class="lb-tools" role="group" aria-label="사진 크기 조절">
+      <button class="lb-tool round" id="lbZoomOut" type="button" aria-label="축소">−</button>
+      <span class="lb-zoom-level" id="lbZoomLevel" aria-live="polite">100%</span>
+      <button class="lb-tool round" id="lbZoomIn" type="button" aria-label="확대">＋</button>
+      <button class="lb-tool" id="lbZoomReset" type="button">원본 크기</button>
+    </div>
+    <p class="lb-hint">사진을 누르면 2배로 크게 볼 수 있어요 · 좌우로 밀어 다른 사진 보기</p>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -1611,6 +1866,19 @@
   const simMeta = document.getElementById('simMeta');
   const simBody = document.getElementById('simBody');
   const btnSimClose = document.getElementById('btnSimClose');
+  const lightbox = document.getElementById('lightbox');
+  const lbStage = document.getElementById('lbStage');
+  const lbCanvas = document.getElementById('lbCanvas');
+  const lbImg = document.getElementById('lbImg');
+  const lbTitle = document.getElementById('lbTitle');
+  const lbCount = document.getElementById('lbCount');
+  const lbPrev = document.getElementById('lbPrev');
+  const lbNext = document.getElementById('lbNext');
+  const lbClose = document.getElementById('lbClose');
+  const lbZoomIn = document.getElementById('lbZoomIn');
+  const lbZoomOut = document.getElementById('lbZoomOut');
+  const lbZoomReset = document.getElementById('lbZoomReset');
+  const lbZoomLevel = document.getElementById('lbZoomLevel');
 
   // Populate provinces
   REGION_NAMES.forEach(name => {
@@ -1629,6 +1897,13 @@
   let lastFocused = null;
   let galleryNav = null;
   let simLastFocused = null;
+  let lbPhotos = [];
+  let lbIdx = 0;
+  let lbTitleText = '';
+  let lbZoom = 1;
+  let lbBaseW = 0;
+  let lbBaseH = 0;
+  let lbLastFocused = null;
 
   const NATION_HINT_NO_GEO = '전국 전체를 보고 있어요. 내 위치 찾기를 누르면 내 주변 반경(10~50km)으로 좁힐 수 있어요.';
   const NATION_HINT_WITH_GEO = '전국 전체를 보고 있어요. 반경을 고르면 내 위치 기준 거리로 좁혀요.';
@@ -1923,6 +2198,8 @@
 
   // 썸네일이 없거나 로드에 실패했을 때 보여 줄 중립 플레이스홀더(집 아이콘)
   const THUMB_PH_SVG = '<svg class="thumb-ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg>';
+  // 갤러리 사진 위 확대 안내 배지(돋보기+) 아이콘
+  const ZOOM_BADGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>';
 
   function attachThumbFallback(root) {
     if (!root) return;
@@ -1957,10 +2234,11 @@
     const multi = photos.length > 1;
     return `
       <div class="gallery" id="sheetGallery">
-        <div class="gallery-stage" id="galleryStage">
+        <div class="gallery-stage is-zoomable" id="galleryStage" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="lightbox" aria-label="${escAttr(item.title)} 사진 크게 보기">
           <img id="galleryMain" src="${escAttr(photos[0])}" alt="${escAttr(item.title)} 사진 1" decoding="async" referrerpolicy="no-referrer">
           ${THUMB_PH_SVG}
           <span class="ph-label">사진 없음</span>
+          <span class="gallery-zoom-badge" aria-hidden="true">${ZOOM_BADGE_SVG}확대</span>
           ${multi ? `
           <button class="gallery-nav prev" id="galleryPrev" type="button" aria-label="이전 사진">‹</button>
           <button class="gallery-nav next" id="galleryNext" type="button" aria-label="다음 사진">›</button>
@@ -2027,9 +2305,10 @@
         if (b) b.style.visibility = 'hidden';
       }));
     }
-    // 스와이프(터치)로 이전/다음 사진
+    // 사와이프(터치)로 이전/다음 사진
     let sx = null;
     let sy = null;
+    let lastSwipeAt = 0;
     stage.addEventListener('touchstart', e => {
       if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
     }, { passive: true });
@@ -2039,9 +2318,152 @@
       const dx = t.clientX - sx;
       const dy = t.clientY - sy;
       sx = sy = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) show(idx + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        lastSwipeAt = Date.now();
+        show(idx + (dx < 0 ? 1 : -1));
+      }
     }, { passive: true });
-    galleryNav = { prev: () => show(idx - 1), next: () => show(idx + 1) };
+    // 누르면 현재 사진을 전체 화면으로 크게 보기
+    stage.addEventListener('click', e => {
+      if (e.target.closest('.gallery-nav')) return;
+      if (Date.now() - lastSwipeAt < 350) return;
+      if (stage.classList.contains('is-empty')) return;
+      openLightbox(photos, idx, item.title, stage);
+    });
+    stage.addEventListener('keydown', e => {
+      if (e.target !== stage) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (stage.classList.contains('is-empty')) return;
+        openLightbox(photos, idx, item.title, stage);
+      }
+    });
+    galleryNav = { prev: () => show(idx - 1), next: () => show(idx + 1), show: n => show(n), current: () => idx };
+  }
+
+  // ── 사진 확대(라이트박스) 뷰어 ──────────────────────────
+  function lbMod(n, len) { return ((n % len) + len) % len; }
+
+  function lbUpdateControls() {
+    const multi = lbPhotos.length > 1;
+    lbPrev.hidden = !multi;
+    lbNext.hidden = !multi;
+    lbCount.textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
+    lbZoomLevel.textContent = `${Math.round(lbZoom * 100)}%`;
+    lbZoomIn.disabled = lbZoom >= 2;
+    lbZoomOut.disabled = lbZoom <= 1;
+    lbZoomReset.disabled = lbZoom <= 1;
+    lbCanvas.classList.toggle('is-zoomed', lbZoom > 1);
+  }
+
+  // 현재 창 크기 안에 사진이 꽉 차면서 들어가는 기준 크기(100%)를 계산한다.
+  function lbMeasure() {
+    const nw = lbImg.naturalWidth;
+    const nh = lbImg.naturalHeight;
+    if (!nw || !nh) return false;
+    const rect = lbCanvas.getBoundingClientRect();
+    const availW = Math.max(120, Math.min(window.innerWidth * 0.96, rect.width - 16));
+    const availH = Math.max(120, Math.min(window.innerHeight * 0.86, rect.height - 16));
+    const scale = Math.min(availW / nw, availH / nh);
+    lbBaseW = Math.max(1, Math.round(nw * scale));
+    lbBaseH = Math.max(1, Math.round(nh * scale));
+    return true;
+  }
+
+  function lbApplyZoom() {
+    if (!lbBaseW || !lbBaseH) { lbUpdateControls(); return; }
+    lbImg.style.width = Math.round(lbBaseW * lbZoom) + 'px';
+    lbImg.style.height = Math.round(lbBaseH * lbZoom) + 'px';
+    lbCanvas.classList.toggle('is-zoomed', lbZoom > 1);
+    if (lbZoom <= 1) {
+      lbCanvas.scrollLeft = 0;
+      lbCanvas.scrollTop = 0;
+    }
+    lbUpdateControls();
+  }
+
+  function lbSetZoom(z, focus) {
+    const next = z >= 2 ? 2 : 1;
+    if (next === lbZoom) { lbUpdateControls(); return; }
+    lbZoom = next;
+    if (lbZoom > 1) {
+      // 누른 지점이 확대 후 가운데 오도록 스크롤한다.
+      let rx = 0.5;
+      let ry = 0.5;
+      if (focus) {
+        const r = lbImg.getBoundingClientRect();
+        if (r.width && r.height) {
+          rx = Math.min(1, Math.max(0, (focus.x - r.left) / r.width));
+          ry = Math.min(1, Math.max(0, (focus.y - r.top) / r.height));
+        }
+      }
+      lbApplyZoom();
+      const canvasRect = lbCanvas.getBoundingClientRect();
+      lbCanvas.scrollLeft = 0;
+      lbCanvas.scrollTop = 0;
+      const ir = lbImg.getBoundingClientRect();
+      const px = ir.left + rx * ir.width;
+      const py = ir.top + ry * ir.height;
+      lbCanvas.scrollLeft += px - (canvasRect.left + canvasRect.width / 2);
+      lbCanvas.scrollTop += py - (canvasRect.top + canvasRect.height / 2);
+    } else {
+      lbApplyZoom();
+    }
+  }
+
+  function lbShow(n) {
+    if (!lbPhotos.length) return;
+    lbIdx = lbMod(n, lbPhotos.length);
+    lbZoom = 1;
+    lbBaseW = 0;
+    lbBaseH = 0;
+    lbCanvas.classList.remove('is-zoomed', 'dragging');
+    lbCanvas.scrollLeft = 0;
+    lbCanvas.scrollTop = 0;
+    lbImg.style.width = '';
+    lbImg.style.height = '';
+    lbImg.src = lbPhotos[lbIdx];
+    lbImg.alt = `${lbTitleText} 사진 ${lbIdx + 1}`;
+    lbCount.textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
+    lbUpdateControls();
+    if (lbImg.complete && lbImg.naturalWidth) {
+      if (lbMeasure()) lbApplyZoom();
+    }
+    // 라이트박스에서 넘긴 사진을 상세 모달 갤러리에도 맞춰 둔다.
+    if (galleryNav && galleryNav.show && (!galleryNav.current || galleryNav.current() !== lbIdx)) {
+      galleryNav.show(lbIdx);
+    }
+  }
+
+  function openLightbox(photos, index, title, trigger) {
+    if (!photos || !photos.length) return;
+    lbPhotos = photos;
+    lbTitleText = title || '';
+    lbLastFocused = trigger || document.activeElement;
+    lbTitle.textContent = lbTitleText;
+    lightbox.classList.add('open');
+    lightbox.setAttribute('aria-hidden', 'false');
+    lbShow(index || 0);
+    lbClose.focus();
+  }
+
+  function closeLightbox() {
+    if (!lightbox.classList.contains('open')) return;
+    lightbox.classList.remove('open');
+    lightbox.setAttribute('aria-hidden', 'true');
+    lbZoom = 1;
+    lbBaseW = 0;
+    lbBaseH = 0;
+    lbCanvas.classList.remove('is-zoomed', 'dragging');
+    lbCanvas.scrollLeft = 0;
+    lbCanvas.scrollTop = 0;
+    lbImg.style.width = '';
+    lbImg.style.height = '';
+    lbPhotos = [];
+    if (lbLastFocused && lbLastFocused.isConnected && typeof lbLastFocused.focus === 'function') {
+      try { lbLastFocused.focus(); } catch (_e) { /* ignore */ }
+    }
+    lbLastFocused = null;
   }
 
   // ── 상세 모달: 면적·감정평가·권리/임대차·유의사항 ──────────
@@ -2434,6 +2856,7 @@
 
   function closeDetail() {
     if (!backdrop.classList.contains('open')) return;
+    closeLightbox();
     closeSim();
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
@@ -2953,7 +3376,146 @@
   backdrop.addEventListener('click', e => { if (e.target === backdrop) closeDetail(); });
   btnSimClose.addEventListener('click', closeSim);
   simBackdrop.addEventListener('click', e => { if (e.target === simBackdrop) closeSim(); });
+
+  // ── 사진 확대(라이트박스) 이벤트 ─────────────────────────
+  let lbSuppressClick = false;
+  let lbDrag = null;
+  let lbTouchStart = null;
+  let lbPinch = null;
+  let lbSwipeAt = 0;
+
+  lbClose.addEventListener('click', closeLightbox);
+  lbPrev.addEventListener('click', () => lbShow(lbIdx - 1));
+  lbNext.addEventListener('click', () => lbShow(lbIdx + 1));
+  lbZoomIn.addEventListener('click', () => lbSetZoom(2));
+  lbZoomOut.addEventListener('click', () => lbSetZoom(1));
+  lbZoomReset.addEventListener('click', () => lbSetZoom(1));
+
+  lbImg.addEventListener('load', () => {
+    if (!lightbox.classList.contains('open')) return;
+    if (lbMeasure()) lbApplyZoom();
+  });
+
+  // 사진을 누르면 1배 ↔ 2배 확대 토글
+  lbImg.addEventListener('click', e => {
+    if (lbSuppressClick) { lbSuppressClick = false; return; }
+    if (Date.now() - lbSwipeAt < 350) return;
+    lbSetZoom(lbZoom > 1 ? 1 : 2, { x: e.clientX, y: e.clientY });
+  });
+
+  // 빈 배경을 누르면 닫기
+  lightbox.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    if (e.target === lbImg) return;
+    if (lbSuppressClick || Date.now() - lbSwipeAt < 350) { lbSuppressClick = false; return; }
+    closeLightbox();
+  });
+
+  // 확대 상태에서 마우스로 끌어 이동(팬)
+  lbCanvas.addEventListener('pointerdown', e => {
+    if (lbZoom <= 1 || e.pointerType === 'touch') return;
+    if (e.button != null && e.button !== 0) return;
+    lbDrag = { x: e.clientX, y: e.clientY, sl: lbCanvas.scrollLeft, st: lbCanvas.scrollTop, moved: false };
+    lbCanvas.classList.add('dragging');
+    try { lbCanvas.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+  });
+  lbCanvas.addEventListener('pointermove', e => {
+    if (!lbDrag) return;
+    const dx = e.clientX - lbDrag.x;
+    const dy = e.clientY - lbDrag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) lbDrag.moved = true;
+    lbCanvas.scrollLeft = lbDrag.sl - dx;
+    lbCanvas.scrollTop = lbDrag.st - dy;
+  });
+  function lbEndDrag() {
+    if (!lbDrag) return;
+    if (lbDrag.moved) {
+      lbSuppressClick = true;
+      setTimeout(() => { lbSuppressClick = false; }, 80);
+    }
+    lbDrag = null;
+    lbCanvas.classList.remove('dragging');
+  }
+  lbCanvas.addEventListener('pointerup', lbEndDrag);
+  lbCanvas.addEventListener('pointercancel', lbEndDrag);
+
+  // 휠(Ctrl+휠)로도 확대/축소
+  lbCanvas.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    lbSetZoom(lbZoom > 1 ? 1 : 2, { x: e.clientX, y: e.clientY });
+  }, { passive: false });
+
+  // 모바일: 좌우 스와이프로 사진 넘기기, 두 손가락 핀치로 확대/축소
+  lbStage.addEventListener('touchstart', e => {
+    if (e.touches.length === 1 && lbZoom <= 1) {
+      lbTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      lbPinch = null;
+    } else if (e.touches.length === 2) {
+      lbTouchStart = null;
+      lbPinch = {
+        dist: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY),
+        zoom: lbZoom
+      };
+    }
+  }, { passive: true });
+  lbStage.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2 || !lbPinch) return;
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    if (lbPinch.zoom <= 1 && d > lbPinch.dist * 1.35) {
+      lbPinch = null;
+      lbSuppressClick = true;
+      setTimeout(() => { lbSuppressClick = false; }, 80);
+      lbSetZoom(2, { x: mx, y: my });
+    } else if (lbPinch.zoom > 1 && d < lbPinch.dist * 0.72) {
+      lbPinch = null;
+      lbSuppressClick = true;
+      setTimeout(() => { lbSuppressClick = false; }, 80);
+      lbSetZoom(1);
+    }
+  }, { passive: true });
+  lbStage.addEventListener('touchend', e => {
+    if (e.touches.length === 0) lbPinch = null;
+    if (!lbTouchStart) return;
+    if (lbZoom > 1 || lbPhotos.length < 2) { lbTouchStart = null; return; }
+    const t = e.changedTouches[0];
+    const dx = t.clientX - lbTouchStart.x;
+    const dy = t.clientY - lbTouchStart.y;
+    lbTouchStart = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      lbSwipeAt = Date.now();
+      lbShow(lbIdx + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+  lbStage.addEventListener('touchcancel', () => { lbTouchStart = null; lbPinch = null; }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    if (!lightbox.classList.contains('open')) return;
+    if (lbMeasure()) lbApplyZoom();
+  });
+
   document.addEventListener('keydown', e => {
+    if (lightbox.classList.contains('open')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); return; }
+      if (e.key === 'ArrowLeft' && lbPhotos.length > 1) { e.preventDefault(); lbShow(lbIdx - 1); return; }
+      if (e.key === 'ArrowRight' && lbPhotos.length > 1) { e.preventDefault(); lbShow(lbIdx + 1); return; }
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); lbSetZoom(2); return; }
+      if (e.key === '-' || e.key === '_') { e.preventDefault(); lbSetZoom(1); return; }
+      if (e.key === 'Tab') {
+        // 라이트박스 안에서 포커스 순환
+        const focusables = Array.from(lightbox.querySelectorAll('button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])'))
+          .filter(el => el.getClientRects().length > 0);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        else if (!lightbox.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       if (simBackdrop.classList.contains('open')) { e.preventDefault(); closeSim(); return; }
       closeDetail();
