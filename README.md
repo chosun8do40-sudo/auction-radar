@@ -115,7 +115,17 @@ auction-radar/
       "note": "온비드 공매 · 감정가 대비 최저가 10% · 유찰 3회 · 시세는 국토부 아파트 실거래…",
       "year": 2012,                       // 실거래 매칭 시 단지 준공연도
       "units": null,
-      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=…"
+      "sourceUrl": "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=…",
+      "thumb": "https://www.onbid.co.kr/…downloadImageKind=THNL_NM",   // 목록 썸네일(178×134)
+      "photos": ["https://www.onbid.co.kr/…dnldFile.do?atchFileLstNo=…&atchSn=2&hashCrpsNo=…"],  // 원본 해상도 사진 URL(최대 12장)
+      "areas": [{ "label": "건물", "size": "49.83㎡", "detail": "지분(총면적 50㎡ 1분의1 지분)" }],  // 면적 상세
+      "appraisals": [{ "org": "성진감정평가사사무소", "date": "2026-04-30", "amount": 29500, "url": "https://…감정평가서 PDF" }],  // 최대 2건, 금액 만원
+      "leaseCount": 2,
+      "leases": [{ "kind": "임차인", "name": "박**", "deposit": 25000, "monthly": null, "converted": null, "confirmed": "2024-05-10", "movedIn": "2024-06-12" }],
+      "rightsList": [{ "kind": "근저당권", "holder": "주**************", "date": "2025-01-07", "amount": 4872 }],  // 등기사항증명서 주요정보
+      "occupancy": [{ "label": "구분", "value": "…" }],  // 점유관계(있을 때만)
+      "useNote": "중2층 구조의 오피스텔로 이용중임",
+      "specialNote": "- 본건은 권리신고 및 배분요구한 임차인이…"   // 유의사항
     }
   ]
 }
@@ -133,6 +143,7 @@ auction-radar/
 | 자료 | 제공처 | API | 환경변수 |
 | --- | --- | --- | --- |
 | 공매 물건 | 한국자산관리공사(온비드) | [온비드 부동산 물건목록 조회서비스](https://www.data.go.kr/data/15157207/openapi.do) — `B010003/OnbidRlstListSrvc2/getRlstCltrList2` | `ONBID_API_KEY` |
+| 물건 상세(사진·면적·감정평가·임대차·권리) | 한국자산관리공사(온비드) | [온비드 부동산 물건상세 조회서비스](https://www.data.go.kr/data/15157247/openapi.do) — `B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2` | `ONBID_API_KEY` (같은 키) |
 | 아파트 시세·거래량 | 국토교통부 | 아파트 매매 실거래가 자료 — `1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade` (계정에 없으면 상세 자료 `RTMSDataSvcAptTradeDev` 로 자동 폴백) | `MOLIT_API_KEY` |
 
 > 인증키는 Encoding/Decoding 어느 형식이어도 됩니다. `%` 가 포함된(이미 URL 인코딩된) 키는 그대로 `serviceKey=` 뒤에 붙이고,
@@ -146,8 +157,10 @@ auction-radar/
 4. 후보 아파트의 PNU 앞 5자리(시군구 코드)로 **국토부 아파트 실거래**(최근 3개월)를 조회하고, 물건명 안의 **단지명**과 실거래 단지명을 매칭.
 5. 매칭되면 **중위 ㎡당 거래금액 × 건물면적**을 `market`(시세), 최근 3개월 건수/3을 `vol`(월 거래량)로 넣고 `marketBasis:"trades"`.
    매칭이 안 되면(또는 오피스텔·빌라) `market:null`, `vol:null`, `marketBasis:"appraisal"` 로 두고 화면에서 **감정가 기준**으로 대체 표시.
-6. 감정가 대비 최저가율을 함께 적은 `note`, 온비드 원문 상세 `sourceUrl` 을 붙여 `data/properties.json` 을 원자적으로 갱신 (`meta.is_sample:false`).
-7. **지오코딩** — 각 물건의 지번 주소를 좌표로 변환해 `lat`/`lng`/`coordBasis` 를 채우고 `meta.geocoded_count`·`meta.geocoded_breakdown` 을 기록.
+6. 60건이 정해지면 각 물건을 **온비드 부동산 물건상세**(`getRlstDtlInf2`, 같은 `ONBID_API_KEY`)로 조회해 **원본 사진(최대 12장) · 면적 상세 · 감정평가(기관·일자·금액·감정평가서 링크) · 임대차 현황 · 등기부 주요 권리 · 점유관계 · 이용 현황/유의사항**을 병합한다(간격 0.15s).
+   `potoUrlList` 의 URL 은 썸네일 지정(`downloadImageKind=THNL_NM`)을 떼어 원본 해상도 URL 로 받고, 실패한 물건은 기존 `thumb` 만 유지하고 계속한다. 원본 사진 URL 은 일부를 HEAD 로 HTTP 200 샘플 검증한다.
+7. 감정가 대비 최저가율을 함께 적은 `note`, 온비드 원문 상세 `sourceUrl` 을 붙여 `data/properties.json` 을 원자적으로 갱신 (`meta.is_sample:false`).
+8. **지오코딩** — 각 물건의 지번 주소를 좌표로 변환해 `lat`/`lng`/`coordBasis` 를 채우고 `meta.geocoded_count`·`meta.geocoded_breakdown` 을 기록.
 
 ### 지오코딩 (주소 → 좌표, 무료 · 키 불필요)
 
@@ -207,7 +220,9 @@ ONBID_API_KEY='발급받은키' MOLIT_API_KEY='발급받은키' python3 scripts/
 
 # 유용한 옵션: --months 3(실거래 개월) --max-items 60 --max-per-region 8 --onbid-pages 14
 #            --geocode-only(좌표만 보강) --no-geocode(지오코딩 건너뜀) --refresh-geocode(캐시 무시)
+#            --detail-only(상세만 다시) --skip-detail(상세 건너뜀) --detail-delay 0.15 --photo-check-sample 6
 python3 scripts/fetch_public_data.py --geocode-only   # 기존 properties.json 좌표만 채우기(약 1~2분, 캐시 있으면 즉시)
+ONBID_API_KEY='발급받은키' python3 scripts/fetch_public_data.py --detail-only   # 사진·면적·감정평가·권리/임대차만 다시 받아 병합
 python3 -m http.server 8000                        # 로컬 미리보기 → http://localhost:8000/
 ```
 
@@ -233,6 +248,9 @@ python3 -m http.server 8000                        # 로컬 미리보기 → htt
 
 ## 변경 이력
 
+- 2026-12-24: **상세 사진 갤러리 + 면적·감정평가·권리/임대차 섹션** — 온비드 물건상세(`getRlstDtlInf2`) 연동.
+  `data/properties.json` 에 `photos`(원본 해상도, 최대 12장) · `areas` · `appraisals` · `leases`/`leaseCount` · `rightsList` · `occupancy` · `useNote`/`specialNote` 추가.
+  상세 모달 상단을 좌우 화살표·`1 / N` 카운터·썸네일 스트립·스와이프를 지원하는 사진 갤러리로 바꾸고, 면적 상세·감정평가 정보(감정평가서 보기)·권리·임대차·점유·이용 현황/유의사항 섹션을 데이터가 있을 때만 표시.
 - 2026-12-23 (3차): **주소→좌표 지오코딩 추가**(OpenStreetMap Nominatim 무료·키 불필요, `data/geocode_cache.json` 캐시, 단계적 폴백 `address→dong→sigungu→province`).
   실데이터 60건 전수 좌표 부여(읍면동 59 · 시군구 1) → `반경 10/20/30/50km` 필터 동작, 카드 거리 표시·상세 모달 좌표 기준 표시, `기준점 거리순` 정렬 추가.
   **v2 정밀 배점**(거래량·환금성 / 가격·안전마진 / 데이터·권리 신뢰도 / 수익성·투자금 적합도 / 유찰·기일 리스크) + **투자 스타일 프리셋 3종**(`?style=balanced|safe|aggressive`) + **과유찰 주의** 배지·경고 문구.

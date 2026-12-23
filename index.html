@@ -724,37 +724,203 @@
     font-size: 13px;
     color: var(--quiet);
   }
-  .sheet-photo {
+  /* 상세 모달 — 사진 갤러리 */
+  .gallery { margin-bottom: 12px; }
+  .gallery-stage {
+    position: relative;
     width: 100%;
-    aspect-ratio: 16 / 10;
-    max-height: 260px;
+    aspect-ratio: 4 / 3;
+    max-height: 320px;
     border-radius: var(--radius-part);
     overflow: hidden;
     background: var(--fill);
     color: var(--faint);
-    margin-bottom: 12px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 6px;
+    touch-action: pan-y;
   }
-  .sheet-photo img {
+  .gallery-stage img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .gallery-stage .thumb-ph {
+    width: 44px;
+    height: 44px;
+  }
+  .gallery-stage .ph-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--faint);
+  }
+  .gallery-stage:not(.is-empty) .ph-label { display: none; }
+  .gallery-stage.is-empty .gallery-nav,
+  .gallery-stage.is-empty .gallery-count { display: none; }
+  .gallery-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    appearance: none;
+    border: 0;
+    width: 38px;
+    height: 38px;
+    padding: 0 0 3px;
+    border-radius: 50%;
+    background: rgb(17 18 20 / .58);
+    color: #fff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .gallery-nav:active { transform: translateY(-50%) scale(.94); }
+  .gallery-nav.prev { left: 8px; }
+  .gallery-nav.next { right: 8px; }
+  .gallery-count {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    background: rgb(17 18 20 / .62);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .gallery-strip {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .gallery-strip::-webkit-scrollbar { display: none; }
+  .gallery-thumb {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 58px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--fill);
+    cursor: pointer;
+    opacity: .72;
+    transition: opacity 120ms ease-out, border-color 120ms ease-out;
+  }
+  .gallery-thumb img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
-  .sheet-photo .thumb-ph {
-    width: 40px;
-    height: 40px;
+  .gallery-thumb.is-active {
+    border-color: var(--key);
+    opacity: 1;
   }
-  .sheet-photo .ph-label {
+  .gallery-thumb:active { transform: scale(.96); }
+
+  /* 상세 모달 — 면적·감정평가·권리/임대차·유의사항 */
+  .info-block + .info-block {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--fill-strong);
+  }
+  .info-sub {
+    margin: 0 0 6px;
     font-size: 12px;
-    font-weight: 600;
-    color: var(--faint);
+    font-weight: 700;
+    color: var(--quiet);
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .sheet-photo:not(.is-empty) .ph-label { display: none; }
+  .info-sub .count {
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+    color: var(--quiet);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .area-item + .area-item {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fill-strong);
+  }
+  .area-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .area-row .k { color: var(--quiet); font-weight: 600; }
+  .area-row .v { font-weight: 700; text-align: right; }
+  .area-note {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--quiet);
+  }
+  .doc-link {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px;
+    padding: 7px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--blue-bg);
+    color: var(--blue);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .doc-link:active { transform: scale(.97); }
+  .rec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rec {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .rec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .rec-head strong { font-size: 13px; font-weight: 700; }
+  .rec-facts { margin-top: 2px; color: var(--quiet); }
+  .note-text {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .kv-inline {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 2px 10px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .kv-inline .k { color: var(--quiet); font-weight: 600; }
+  .kv-inline .v { font-weight: 600; }
   .close-btn {
     appearance: none;
     border: 0;
@@ -1277,6 +1443,7 @@
   let favOnly = false;
   let geoBusy = false;
   let lastFocused = null;
+  let galleryNav = null;
 
   const NATION_HINT_NO_GEO = '전국 전체를 보고 있어요. 내 위치 찾기를 누르면 내 주변 반경(10~50km)으로 좁힐 수 있어요.';
   const NATION_HINT_WITH_GEO = '전국 전체를 보고 있어요. 반경을 고르면 내 위치 기준 거리로 좁혀요.';
@@ -1574,11 +1741,212 @@
     if (!root) return;
     root.querySelectorAll('img.thumb-img').forEach(img => {
       img.addEventListener('error', () => {
-        const box = img.closest('.item-media, .sheet-photo');
+        const box = img.closest('.item-media');
         if (box) box.classList.add('is-empty');
         img.remove();
       });
     });
+  }
+
+  // ── 상세 모달: 사진 갤러리 ─────────────────────────────
+  // 원본 사진 URL 에서 목록용 썸네일 URL(같은 파일의 작은 이미지)을 만든다.
+  function photoThumbUrl(url) {
+    if (/[?&]atchFileLstNo=/.test(url) && /[?&]atchSn=/.test(url) && !/[?&]downloadImageKind=/.test(url)) {
+      return url + '&downloadImageKind=THNL_NM';
+    }
+    return url;
+  }
+
+  function galleryPhotos(item) {
+    if (item.photos && item.photos.length) return item.photos;
+    return item.thumb ? [item.thumb] : [];
+  }
+
+  function buildGalleryHtml(item) {
+    const photos = galleryPhotos(item);
+    if (!photos.length) {
+      return `<div class="gallery"><div class="gallery-stage is-empty">${THUMB_PH_SVG}<span class="ph-label">사진 없음</span></div></div>`;
+    }
+    const multi = photos.length > 1;
+    return `
+      <div class="gallery" id="sheetGallery">
+        <div class="gallery-stage" id="galleryStage">
+          <img id="galleryMain" src="${escAttr(photos[0])}" alt="${escAttr(item.title)} 사진 1" decoding="async" referrerpolicy="no-referrer">
+          ${THUMB_PH_SVG}
+          <span class="ph-label">사진 없음</span>
+          ${multi ? `
+          <button class="gallery-nav prev" id="galleryPrev" type="button" aria-label="이전 사진">‹</button>
+          <button class="gallery-nav next" id="galleryNext" type="button" aria-label="다음 사진">›</button>
+          <span class="gallery-count" id="galleryCount">1 / ${photos.length}</span>` : ''}
+        </div>
+        ${multi ? `
+        <div class="gallery-strip" id="galleryStrip" aria-label="사진 목록">
+          ${photos.map((p, i) => `<button class="gallery-thumb${i === 0 ? ' is-active' : ''}" type="button" data-idx="${i}" aria-label="사진 ${i + 1} 보기"><img src="${escAttr(photoThumbUrl(p))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}
+        </div>` : ''}
+      </div>`;
+  }
+
+  function setupGallery(root, item) {
+    galleryNav = null;
+    const photos = galleryPhotos(item);
+    const stage = root.querySelector('#galleryStage');
+    const mainImg = root.querySelector('#galleryMain');
+    if (!stage || !mainImg || !photos.length) return;
+    const countEl = root.querySelector('#galleryCount');
+    const prevBtn = root.querySelector('#galleryPrev');
+    const nextBtn = root.querySelector('#galleryNext');
+    const strip = root.querySelector('#galleryStrip');
+    const fallbackThumb = (item.thumb && photos[0] !== item.thumb) ? item.thumb : null;
+    let idx = 0;
+    let triedFallback = false;
+
+    function show(n) {
+      idx = ((n % photos.length) + photos.length) % photos.length;
+      triedFallback = false;
+      mainImg.src = photos[idx];
+      mainImg.alt = `${item.title} 사진 ${idx + 1}`;
+      stage.classList.remove('is-empty');
+      if (countEl) countEl.textContent = `${idx + 1} / ${photos.length}`;
+      if (strip) {
+        strip.querySelectorAll('.gallery-thumb').forEach((el, i) => el.classList.toggle('is-active', i === idx));
+        const active = strip.querySelector('.gallery-thumb.is-active');
+        if (active && active.scrollIntoView) {
+          try { active.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_e) { /* ignore */ }
+        }
+      }
+      if (photos.length > 1) {
+        [idx + 1, idx - 1].forEach(k => {
+          const pre = new Image();
+          pre.referrerPolicy = 'no-referrer';
+          pre.src = photos[((k % photos.length) + photos.length) % photos.length];
+        });
+      }
+    }
+
+    mainImg.addEventListener('error', () => {
+      if (!triedFallback && fallbackThumb) {
+        triedFallback = true;
+        mainImg.src = fallbackThumb;
+        return;
+      }
+      stage.classList.add('is-empty');
+    });
+    if (prevBtn) prevBtn.addEventListener('click', () => show(idx - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => show(idx + 1));
+    if (strip) {
+      strip.querySelectorAll('.gallery-thumb').forEach(el => el.addEventListener('click', () => show(Number(el.dataset.idx))));
+      strip.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
+        const b = im.closest('.gallery-thumb');
+        if (b) b.style.visibility = 'hidden';
+      }));
+    }
+    // 스와이프(터치)로 이전/다음 사진
+    let sx = null;
+    let sy = null;
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+    }, { passive: true });
+    stage.addEventListener('touchend', e => {
+      if (sx == null || photos.length < 2) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      sx = sy = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) show(idx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    galleryNav = { prev: () => show(idx - 1), next: () => show(idx + 1) };
+  }
+
+  // ── 상세 모달: 면적·감정평가·권리/임대차·유의사항 ──────────
+  function buildAreaSection(item) {
+    if (!item.areas || !item.areas.length) return '';
+    return `
+      <div class="subcard">
+        <h3>면적 상세</h3>
+        ${item.areas.map(a => `
+          <div class="area-item">
+            <div class="area-row"><span class="k">${esc(a.label)}</span><span class="v">${esc(a.size)}</span></div>
+            ${a.detail ? `<div class="area-note">${esc(a.detail)}</div>` : ''}
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function buildAppraisalSection(item) {
+    if (!item.appraisals || !item.appraisals.length) return '';
+    return `
+      <div class="subcard">
+        <h3>감정평가 정보</h3>
+        ${item.appraisals.map(a => `
+          <div class="info-block">
+            <div class="kv-inline">
+              <span class="k">감정평가기관</span><span class="v">${esc(a.org || '—')}</span>
+              <span class="k">감정평가일</span><span class="v">${esc(a.date || '—')}</span>
+              <span class="k">감정평가금액</span><span class="v">${a.amount != null ? `${esc(fmtMan(a.amount))}원` : '—'}</span>
+            </div>
+            ${a.url ? `<a class="doc-link" href="${escAttr(a.url)}" target="_blank" rel="noopener">감정평가서 보기 ↗</a>` : ''}
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function buildRightsSection(item) {
+    const leases = item.leases || [];
+    const rights = item.rightsList || [];
+    const occ = item.occupancy || [];
+    if (!leases.length && !rights.length && !occ.length) return '';
+    const leaseHtml = leases.map(l => {
+      const facts = [];
+      if (l.deposit != null) facts.push(`보증금 ${fmtMan(l.deposit)}원`);
+      if (l.monthly != null) facts.push(`월세 ${fmtMan(l.monthly)}원`);
+      if (l.converted != null) facts.push(`환산보증금 ${fmtMan(l.converted)}원`);
+      if (l.confirmed) facts.push(`확정일 ${l.confirmed}`);
+      if (l.movedIn) facts.push(`전입일 ${l.movedIn}`);
+      return `
+        <div class="rec">
+          <div class="rec-head">${l.kind ? `<span class="tag blue">${esc(l.kind)}</span>` : ''}<strong>${esc(l.name || '성명 미상')}</strong></div>
+          <div class="rec-facts">${esc(facts.join(' · ') || '금액·일자 미표시')}</div>
+        </div>`;
+    }).join('');
+    const rightHtml = rights.map(r => {
+      const facts = [];
+      if (r.date) facts.push(r.date);
+      if (r.amount != null) facts.push(`설정금액 ${fmtMan(r.amount)}원`);
+      return `
+        <div class="rec">
+          <div class="rec-head">${r.kind ? `<span class="tag">${esc(r.kind)}</span>` : ''}<strong>${esc(r.holder || '권리자 미상')}</strong></div>
+          <div class="rec-facts">${esc(facts.join(' · ') || '일자·금액 미표시')}</div>
+        </div>`;
+    }).join('');
+    const occHtml = occ.map(o => `<span class="k">${esc(o.label)}</span><span class="v">${esc(o.value)}</span>`).join('');
+    return `
+      <div class="subcard">
+        <h3>권리·임대차·점유</h3>
+        ${leases.length ? `
+        <div class="info-block">
+          <div class="info-sub">임대차 현황 <span class="count">${leases.length}건</span></div>
+          <div class="rec-list">${leaseHtml}</div>
+        </div>` : ''}
+        ${rights.length ? `
+        <div class="info-block">
+          <div class="info-sub">등기부 주요 정보 <span class="count">${rights.length}건</span></div>
+          <div class="rec-list">${rightHtml}</div>
+        </div>` : ''}
+        ${occ.length ? `
+        <div class="info-block">
+          <div class="info-sub">점유관계</div>
+          <div class="kv-inline">${occHtml}</div>
+        </div>` : ''}
+        <p class="sheet-note" style="margin-top:10px">대항력·인수보증금 여부는 원문 공고문과 함께 확인하세요.</p>
+      </div>`;
+  }
+
+  function buildNotesSection(item) {
+    if (!item.useNote && !item.specialNote) return '';
+    return `
+      <div class="subcard">
+        <h3>이용 현황·유의사항</h3>
+        ${item.useNote ? `<div class="info-block"><div class="info-sub">이용 현황</div><div class="note-text">${esc(item.useNote)}</div></div>` : ''}
+        ${item.specialNote ? `<div class="info-block"><div class="info-sub">유의사항</div><div class="note-text">${esc(item.specialNote)}</div></div>` : ''}
+      </div>`;
   }
 
   function renderDataMeta() {
@@ -1787,11 +2155,7 @@
       : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
 
     sheetBody.innerHTML = `
-      <div class="sheet-photo${item.thumb ? '' : ' is-empty'}">
-        ${THUMB_PH_SVG}
-        ${item.thumb ? `<img class="thumb-img" src="${escAttr(item.thumb)}" alt="${escAttr(item.title)} 사진" decoding="async" referrerpolicy="no-referrer">` : ''}
-        <span class="ph-label">사진 없음</span>
-      </div>
+      ${buildGalleryHtml(item)}
 
       <div class="subcard">
         <h3>매력점수 ${m.score}점 (${m.grade}등급) · ${esc(m.styleLabel)}</h3>
@@ -1804,6 +2168,11 @@
         `).join('')}
         <p class="style-line">항목 점수(0~100): ${bars.map(b => `${esc(b.label)} ${Math.round(b.comp)}`).join(' · ')}</p>
       </div>
+
+      ${buildAreaSection(item)}
+      ${buildAppraisalSection(item)}
+      ${buildRightsSection(item)}
+      ${buildNotesSection(item)}
 
       <div class="subcard">
         <h3>보수적 자금·순수익 시뮬레이션 (LTV ${esc(rngLtv.value)}%)</h3>
@@ -1818,7 +2187,7 @@
       </div>
 
       <div class="subcard">
-        <h3>권리·단지 메모</h3>
+        <h3>물건 메모</h3>
         ${overFailHtml}
         <div style="font-size:13px;line-height:1.5">${esc(item.note)}<br><span style="color:var(--quiet)">${esc(yearTxt)} · ${esc(unitsTxt)} · 월 거래량 ${esc(volTxt)}${esc(distLine)}</span>${coordLine}</div>
       </div>
@@ -1845,6 +2214,7 @@
         store.set(`chk_${iid}_${idx}`, el.checked);
       });
     });
+    setupGallery(sheetBody, item);
     attachThumbFallback(sheetBody);
 
     document.getElementById('btnSheetFav').addEventListener('click', () => {
@@ -1865,6 +2235,7 @@
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
+    galleryNav = null;
     if (lastFocused && typeof lastFocused.focus === 'function') {
       try { lastFocused.focus(); } catch (_e) { /* ignore */ }
     }
@@ -1953,36 +2324,114 @@
       .replace(/시세는 국토부 아파트 실거래\(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 ([0-9.]+)㎡\) 추정/g, '최근 3개월 실거래 기준 시세 추정 ($1㎡)');
   }
 
-  function normalizeItems(rawItems) {
-    return rawItems.map((it, idx) => ({
-      id: String(it.id || `item-${idx}`),
-      region: it.region || '경기도',
-      court: it.court || '',
-      caseNo: it.caseNo || '',
-      title: it.title || '이름 없는 물건',
-      addr: it.addr || '',
-      type: it.type || '기타',
-      lat: it.lat == null ? null : Number(it.lat),
-      lng: it.lng == null ? null : Number(it.lng),
-      coordBasis: it.coordBasis || null,
-      appraisal: it.appraisal == null ? null : Number(it.appraisal),
-      minBid: it.minBid == null ? null : Number(it.minBid),
-      market: it.market == null ? null : Number(it.market),
-      marketBasis: it.marketBasis || null,
-      estBidRatio: it.estBidRatio == null ? 0.92 : Number(it.estBidRatio),
-      fails: it.fails == null ? 0 : Number(it.fails),
-      vol: it.vol == null ? null : Number(it.vol),
-      dday: it.dday == null ? null : Number(it.dday),
-      rights: it.rights || 'check',
-      assumed: it.assumed == null ? 0 : Number(it.assumed),
-      repair: it.repair == null ? 0 : Number(it.repair),
-      eviction: it.eviction == null ? 0 : Number(it.eviction),
-      note: cleanNote(it.note),
-      year: it.year == null ? null : Number(it.year),
-      units: it.units == null ? null : Number(it.units),
-      sourceUrl: it.sourceUrl || null,
-      thumb: (typeof it.thumb === 'string' && /^https?:\/\//i.test(it.thumb.trim())) ? it.thumb.trim() : null
+  function toMan(v) {
+    const n = Number(v);
+    return (v != null && isFinite(n) && n > 0) ? Math.round(n) : null;
+  }
+  function cleanPhotos(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    for (const v of arr) {
+      if (typeof v !== 'string') continue;
+      const s = v.trim();
+      if (!/^https?:\/\//i.test(s) || out.includes(s)) continue;
+      out.push(s);
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+  function cleanAreas(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(a => a && typeof a === 'object' && typeof a.size === 'string' && a.size.trim())
+      .slice(0, 6)
+      .map(a => ({
+        label: String(a.label || '면적').trim(),
+        size: String(a.size).trim(),
+        detail: (typeof a.detail === 'string' && a.detail.trim()) ? a.detail.trim() : null
+      }));
+  }
+  function cleanAppraisals(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(a => a && typeof a === 'object').slice(0, 2).map(a => ({
+      org: (typeof a.org === 'string' && a.org.trim()) ? a.org.trim() : null,
+      date: (typeof a.date === 'string' && a.date.trim()) ? a.date.trim() : null,
+      amount: toMan(a.amount),
+      url: (typeof a.url === 'string' && /^https?:\/\//i.test(a.url.trim())) ? a.url.trim() : null
+    })).filter(a => a.org || a.date || a.amount != null || a.url);
+  }
+  function cleanLeases(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(l => l && typeof l === 'object').slice(0, 8).map(l => ({
+      kind: typeof l.kind === 'string' ? l.kind.trim() : '',
+      name: typeof l.name === 'string' ? l.name.trim() : '',
+      deposit: toMan(l.deposit),
+      monthly: toMan(l.monthly),
+      converted: toMan(l.converted),
+      confirmed: (typeof l.confirmed === 'string' && l.confirmed.trim()) ? l.confirmed.trim() : null,
+      movedIn: (typeof l.movedIn === 'string' && l.movedIn.trim()) ? l.movedIn.trim() : null
     }));
+  }
+  function cleanRights(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(r => r && typeof r === 'object').slice(0, 10).map(r => ({
+      kind: typeof r.kind === 'string' ? r.kind.trim() : '',
+      holder: typeof r.holder === 'string' ? r.holder.trim() : '',
+      date: (typeof r.date === 'string' && r.date.trim()) ? r.date.trim() : null,
+      amount: toMan(r.amount)
+    })).filter(r => r.kind || r.holder || r.date || r.amount != null);
+  }
+  function cleanOccupancy(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(o => o && typeof o === 'object' && typeof o.value === 'string' && o.value.trim())
+      .slice(0, 12)
+      .map(o => ({ label: String(o.label || '점유').trim(), value: o.value.trim() }));
+  }
+  function cleanOptText(v) {
+    return (typeof v === 'string' && v.trim()) ? v.trim() : null;
+  }
+
+  function normalizeItems(rawItems) {
+    return rawItems.map((it, idx) => {
+      const leases = cleanLeases(it.leases);
+      return {
+        id: String(it.id || `item-${idx}`),
+        region: it.region || '경기도',
+        court: it.court || '',
+        caseNo: it.caseNo || '',
+        title: it.title || '이름 없는 물건',
+        addr: it.addr || '',
+        type: it.type || '기타',
+        lat: it.lat == null ? null : Number(it.lat),
+        lng: it.lng == null ? null : Number(it.lng),
+        coordBasis: it.coordBasis || null,
+        appraisal: it.appraisal == null ? null : Number(it.appraisal),
+        minBid: it.minBid == null ? null : Number(it.minBid),
+        market: it.market == null ? null : Number(it.market),
+        marketBasis: it.marketBasis || null,
+        estBidRatio: it.estBidRatio == null ? 0.92 : Number(it.estBidRatio),
+        fails: it.fails == null ? 0 : Number(it.fails),
+        vol: it.vol == null ? null : Number(it.vol),
+        dday: it.dday == null ? null : Number(it.dday),
+        rights: it.rights || 'check',
+        assumed: it.assumed == null ? 0 : Number(it.assumed),
+        repair: it.repair == null ? 0 : Number(it.repair),
+        eviction: it.eviction == null ? 0 : Number(it.eviction),
+        note: cleanNote(it.note),
+        year: it.year == null ? null : Number(it.year),
+        units: it.units == null ? null : Number(it.units),
+        sourceUrl: it.sourceUrl || null,
+        thumb: (typeof it.thumb === 'string' && /^https?:\/\//i.test(it.thumb.trim())) ? it.thumb.trim() : null,
+        photos: cleanPhotos(it.photos),
+        areas: cleanAreas(it.areas),
+        appraisals: cleanAppraisals(it.appraisals),
+        leases,
+        leaseCount: it.leaseCount == null ? leases.length : (Number(it.leaseCount) || 0),
+        rightsList: cleanRights(it.rightsList),
+        occupancy: cleanOccupancy(it.occupancy),
+        useNote: cleanOptText(it.useNote),
+        specialNote: cleanOptText(it.specialNote)
+      };
+    });
   }
 
   async function loadData() {
@@ -2096,6 +2545,10 @@
   backdrop.addEventListener('click', e => { if (e.target === backdrop) closeDetail(); });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeDetail();
+    if (backdrop.classList.contains('open') && galleryNav) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); galleryNav.prev(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); galleryNav.next(); }
+    }
     if (e.key === 'Tab' && backdrop.classList.contains('open')) {
       // 간단한 포커스 트랩
       const focusables = backdrop.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])');

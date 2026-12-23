@@ -4,6 +4,8 @@
 데이터 출처 (확정 방향: 무료 공식 조합 — 유료 민간 경매 API 제외)
   1) 온비드(한국자산관리공사) 부동산 물건목록 조회서비스 — 공매 물건
      https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2   (환경변수 ONBID_API_KEY)
+     + 부동산 물건상세 조회서비스(같은 ONBID_API_KEY) — 사진·면적·감정평가·임대차·권리 요약
+     https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2
   2) 국토교통부 아파트 매매 실거래가 상세 자료 — 단지 시세·거래량 추정
      https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev   (환경변수 MOLIT_API_KEY)
 
@@ -39,6 +41,10 @@
   - 온비드 목록 API는 좌표를 주지 않으므로 지번 주소를 지오코딩해 lat/lng 를 채운다.
     OSM 한국 지번 데이터는 대부분 읍면동 중심으로 해석되므로 coordBasis 를 함께 저장해 정직하게 표시한다.
   - 온비드 `thnlImgUrlAdr`(썸네일 이미지 URL)을 각 물건의 `thumb` 필드로 저장한다(유효한 http/https만, 상대경로는 온비드 도메인 부착).
+  - 60건 선정 후 각 물건을 물건상세 API로 조회해 `photos`(원본 해상도 사진 URL, 최대 12장) · `areas` · `appraisals` ·
+    `leases`/`leaseCount` · `rightsList` · `occupancy`(있을 때만) · `useNote`/`specialNote` 를 병합한다.
+    사진 URL 은 응답의 `potoUrlList`(썸네일 지정 `downloadImageKind=THNL_NM`)에서 그 지정을 떼어 원본 해상도로 받는다.
+    상세 조회가 실패한 물건은 기존 `thumb` 만 유지하고 전체 수집은 계속한다.
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
 """
 
@@ -73,6 +79,15 @@ ONBID_NUM_ROWS = 1000
 ONBID_MAX_PAGES = 3
 ONBID_BID_STATS = ("0001", "0002")  # 입찰준비중 / 입찰진행중 (0003 입찰마감 제외)
 ONBID_PVCT_TRGT_YN = "N"  # 수의계약 불가 = 실제 입찰 대상
+ONBID_DETAIL_API_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
+DETAIL_FETCH_DELAY = 0.15  # 상세 조회 간격(초) — 초당 5~10회 이하 유지
+DETAIL_MAX_PHOTOS = 12
+DETAIL_MAX_APPRAISALS = 2
+DETAIL_MAX_RIGHTS = 10
+DETAIL_MAX_LEASES = 8
+DETAIL_MAX_OCCUPANCY = 12
+DETAIL_TEXT_MAX = 300
+PHOTO_CHECK_SAMPLE = 6  # 원본 사진 URL HTTP 200 샘플 검증 건수
 
 # 실측 확인된 기본 엔드포인트(아파트 매매 실거래가 자료)를 먼저 쓰고, 계정에 없으면 상세 자료(Dev)로 폴백
 MOLIT_URLS = (
@@ -346,6 +361,369 @@ def fetch_onbid(service_key: str, max_pages: int = ONBID_MAX_PAGES) -> list[dict
             break
         time.sleep(0.2)
     return list(collected.values())
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 온비드 물건상세 (OnbidRlstDtlSrvc2/getRlstDtlInf2) — 사진·면적·감정평가·권리/임대차
+# ──────────────────────────────────────────────────────────────────────────
+def _detail_list(v: Any) -> list[Any]:
+    """상세 응답의 목록 필드를 항상 list 로 흡수(빈 문자열·null·단건 dict 포함)."""
+    if isinstance(v, list):
+        return v
+    if isinstance(v, dict):
+        li = v.get("listItem", v)
+        if isinstance(li, list):
+            return li
+        return [li] if isinstance(li, dict) else []
+    return []
+
+
+def _detail_empty(v: Any) -> bool:
+    return v is None or str(v).strip().lower() in ("", "-", "null", "none")
+
+
+def _detail_text(v: Any, limit: int = DETAIL_TEXT_MAX) -> str | None:
+    """상세 서술형 문구 정리 — 줄바꿈·연속 공백을 한 칸으로, 빈 값은 None."""
+    if v is None:
+        return None
+    s = re.sub(r"[\r\n\t]+", " ", str(v))
+    s = re.sub(r"\s+", " ", s).strip(" -")
+    if not s or s in (".", "-"):
+        return None
+    if len(s) > limit:
+        s = s[: limit - 1].rstrip() + "…"
+    return s
+
+
+def _format_ymd(v: Any) -> str | None:
+    """YYYYMMDD / YYYY.MM.DD / YYYY-MM-DD → YYYY-MM-DD."""
+    s = str(v or "").strip()
+    m = re.fullmatch(r"(\d{4})[./-]?(\d{2})[./-]?(\d{2})", s)
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None
+
+
+def _won_to_man(v: Any) -> int | None:
+    """원 단위 금액 → 만원(정수). 0·공백·비숫자는 None(미표시)."""
+    w = clean_int(v)
+    if w is None or w <= 0:
+        return None
+    return int(round(w / 10000))
+
+
+def clean_photo_url(v: Any) -> str | None:
+    """온비드 상세 사진 URL 정리 — 썸네일 지정(downloadImageKind)을 떼어 원본 해상도 URL 로.
+
+    응답의 potoUrlList 는 `...&downloadImageKind=THNL_NM`(178×134 썸네일) URL 이라
+    그 파라미터만 빼면 같은 파일의 원본 이미지(예: 1600×1200)가 내려온다.
+    상대경로는 온비드 도메인을 붙이고, http/https 가 아니면 None.
+    """
+    base = clean_thumb_url(v)
+    if not base:
+        return None
+    s = re.sub(r"([?&])downloadImageKind=[^&]*&", r"\1", base)
+    s = re.sub(r"[?&]downloadImageKind=[^&]*$", "", s)
+    return s or None
+
+
+def normalize_photos(detail: dict[str, Any], limit: int = DETAIL_MAX_PHOTOS) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for row in _detail_list(detail.get("potoUrlList")):
+        raw = row.get("urlAdr") if isinstance(row, dict) else row
+        url = clean_photo_url(raw)
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        out.append(url)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def normalize_areas(detail: dict[str, Any]) -> list[dict[str, str]]:
+    """sqmsList → [{"label":"건물","size":"49.83㎡","detail":"지분(...)"}] (detail 은 있을 때만)."""
+    out: list[dict[str, str]] = []
+    for row in _detail_list(detail.get("sqmsList")):
+        if not isinstance(row, dict):
+            continue
+        use = str(row.get("clandCont") or "").strip()  # 예: "건물>건물", "토지>대"
+        label = use.split(">")[0].strip() or "면적"
+        size_raw = str(row.get("sqmsCont") or "").strip()
+        if _detail_empty(size_raw):
+            continue
+        m = re.search(r"(\d+(?:\.\d+)?)", size_raw)
+        size = f"{float(m.group(1)):.2f}㎡" if m else size_raw
+        entry = {"label": label, "size": size}
+        note = _detail_text(row.get("dtlCltrNm"), 80)
+        if note:
+            entry["detail"] = note
+        out.append(entry)
+    if not out:
+        # 면적상세 목록이 빈 물건은 토지·건물 면적 숫자(landSqms/bldSqms)로 대체
+        for label, key in (("토지", "landSqms"), ("건물", "bldSqms")):
+            v = clean_float(detail.get(key))
+            if v and v > 0:
+                out.append({"label": label, "size": f"{v:.2f}㎡"})
+    return out
+
+
+def normalize_appraisals(detail: dict[str, Any], limit: int = DETAIL_MAX_APPRAISALS) -> list[dict[str, Any]]:
+    """apslEvlClgList → 기관·일자·금액(만원)·감정평가서 URL. 같은 기관·일자·금액은 한 건으로 묶는다."""
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[Any, Any, Any]] = set()
+    for row in _detail_list(detail.get("apslEvlClgList")):
+        if not isinstance(row, dict):
+            continue
+        org = _detail_text(row.get("apslEvlOrgNm"), 60)
+        date = _format_ymd(row.get("apslEvlYmd"))
+        amount = _won_to_man(row.get("apslEvlAmt"))
+        url = clean_thumb_url(row.get("urlAdr"))
+        if not (org or date or amount or url):
+            continue
+        key = (org, date, amount)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"org": org, "date": date, "amount": amount, "url": url})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def normalize_leases(detail: dict[str, Any], limit: int = DETAIL_MAX_LEASES) -> list[dict[str, Any]]:
+    """leasInfList → 임대차 현황(감정평가서·배분요구서 기준). 금액은 만원.
+
+    보증금·차임·환산보증금·확정일·전입일이 모두 빈 자리표시 행(성명만 있는 행)은 온비드 화면처럼 제외한다.
+    """
+    out: list[dict[str, Any]] = []
+    for row in _detail_list(detail.get("leasInfList")):
+        if not isinstance(row, dict):
+            continue
+        lease = {
+            "kind": _detail_text(row.get("irstDivNm"), 20),      # 임대차내용: 임차인 / 전입세대주 / 임차권
+            "name": _detail_text(row.get("cltrInprNm"), 20),      # 성명(가림 처리된 이름)
+            "deposit": _won_to_man(row.get("bidGrteeAmt")),       # 보증금
+            "monthly": _won_to_man(row.get("mthrAmt")),           # 차임(월세)
+            "converted": _won_to_man(row.get("convGrteeAmt")),    # 환산보증금
+            "confirmed": _format_ymd(row.get("cfmtnYmd")),        # 확정(설정)일
+            "movedIn": _format_ymd(row.get("mvinYmd")),           # 전입일
+        }
+        numbers = ("deposit", "monthly", "converted")
+        dates = ("confirmed", "movedIn")
+        if not any(lease[k] is not None for k in numbers + dates):
+            continue
+        out.append(lease)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def normalize_rights(detail: dict[str, Any], limit: int = DETAIL_MAX_RIGHTS) -> list[dict[str, Any]]:
+    """rgstPrmrInfList → 등기사항증명서 주요정보(권리종류·권리자명·설정일자·설정금액)."""
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for row in _detail_list(detail.get("rgstPrmrInfList")):
+        if not isinstance(row, dict):
+            continue
+        entry = {
+            "kind": _detail_text(row.get("irstDivNm"), 30),    # 권리종류
+            "holder": _detail_text(row.get("cltrInprNm"), 30),  # 권리자명(가림 처리)
+            "date": _format_ymd(row.get("rgstYmd")),           # 설정일자
+            "amount": _won_to_man(row.get("inprStngAmt")),     # 설정금액(만원), 미표시면 None
+        }
+        if not (entry["kind"] or entry["holder"] or entry["date"] or entry["amount"] is not None):
+            continue
+        key = tuple(entry.values())
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(entry)
+        if len(out) >= limit:
+            break
+    return out
+
+
+# 점유관계(ocpyRelList)는 실데이터가 드물어 필드 구성이 확정되지 않았다 → 라벨·값 쌍으로 유연하게 정리
+OCCUPANCY_LABELS = {
+    "irstDivNm": "구분", "cltrInprNm": "성명", "ocpyDivNm": "구분", "ocpyNm": "점유자",
+    "ocpyCont": "내용", "cfmtnYmd": "확정일", "mvinYmd": "전입일", "rgstYmd": "일자",
+    "bidGrteeAmt": "보증금", "mthrAmt": "월세", "convGrteeAmt": "환산보증금", "rmrk": "비고",
+}
+
+
+def normalize_occupancy(detail: dict[str, Any], limit: int = DETAIL_MAX_OCCUPANCY) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    for row in _detail_list(detail.get("ocpyRelList")):
+        if isinstance(row, dict):
+            for k, v in row.items():
+                if _detail_empty(v):
+                    continue
+                out.append({"label": OCCUPANCY_LABELS.get(k, "항목"), "value": _detail_text(v, 80) or ""})
+                if len(out) >= limit:
+                    return out
+        elif not _detail_empty(row):
+            out.append({"label": "점유", "value": _detail_text(row, 120) or ""})
+            if len(out) >= limit:
+                break
+    return [r for r in out if r["value"]]
+
+
+def _pbct_cdtn_from_url(url: Any) -> str | None:
+    if not url:
+        return None
+    try:
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(str(url)).query)
+    except ValueError:
+        return None
+    v = (q.get("pbctCdtnNo") or [""])[0].strip()
+    return v or None
+
+
+def onbid_detail_request(
+    service_key: str, cltr_mng_no: str, pbct_cdtn_no: str | None = None, timeout: int = 40
+) -> dict[str, Any] | None:
+    """물건상세 1건(JSON) 조회 → 공매조건번호가 맞는 item dict. 자료 없음이면 None, 오류면 RuntimeError."""
+    params: dict[str, Any] = {
+        "pageNo": 1,
+        "numOfRows": 10,
+        "resultType": "json",
+        "cltrMngNo": cltr_mng_no,
+    }
+    if pbct_cdtn_no:
+        params["pbctCdtnNo"] = pbct_cdtn_no
+    text = http_get(ONBID_DETAIL_API_URL, params, service_key, timeout)
+    try:
+        payload: Any = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise RuntimeError("온비드 상세 응답이 JSON 형식이 아닙니다") from e
+    res = payload.get("result") if isinstance(payload, dict) else None
+    if isinstance(res, dict) and str(res.get("resultCode") or "") not in ("00", "0", ""):
+        raise RuntimeError(f"온비드 상세 오류: resultCode={res.get('resultCode')} resultMsg={res.get('resultMsg')}")
+    hdr = onbid_header(payload)
+    code = str(hdr.get("resultCode") or "")
+    if code == "03":  # 자료 없음
+        return None
+    if code != "00":
+        raise RuntimeError(f"온비드 상세 오류: resultCode={code} resultMsg={hdr.get('resultMsg')}")
+    rows = [r for r in onbid_items(payload) if isinstance(r, dict)]
+    if not rows:
+        return None
+    if pbct_cdtn_no:
+        want = str(pbct_cdtn_no).strip()
+        for r in rows:
+            if str(r.get("pbctCdtnNo") or "").strip() == want:
+                return r
+    return rows[0]
+
+
+def apply_detail_fields(rec: dict[str, Any], detail: dict[str, Any] | None) -> None:
+    """물건 레코드에 상세 정보를 병합한다(기존 thumb·다른 필드는 그대로). detail 이 None 이면 빈 값으로만 채운다."""
+    d = detail if isinstance(detail, dict) else {}
+    rec["photos"] = normalize_photos(d)
+    rec["areas"] = normalize_areas(d)
+    rec["appraisals"] = normalize_appraisals(d)
+    leases = normalize_leases(d)
+    rec["leaseCount"] = len(leases)
+    rec["leases"] = leases
+    rec["rightsList"] = normalize_rights(d)
+    occ = normalize_occupancy(d)
+    if occ:
+        rec["occupancy"] = occ
+    else:
+        rec.pop("occupancy", None)
+    use = _detail_text(d.get("utlzPscdCont"), 200)  # 이용상태(이용 현황)
+    if use:
+        rec["useNote"] = use
+    else:
+        rec.pop("useNote", None)
+    note = _detail_text(d.get("pytnMtrsCont"), DETAIL_TEXT_MAX) or _detail_text(d.get("icdlCdtnCont"), DETAIL_TEXT_MAX)  # 유의사항
+    if note:
+        rec["specialNote"] = note
+    else:
+        rec.pop("specialNote", None)
+
+
+def fetch_details_for_items(
+    items: list[dict[str, Any]],
+    service_key: str,
+    delay: float = DETAIL_FETCH_DELAY,
+    fetcher: Any = None,
+) -> dict[str, int]:
+    """각 물건의 물건상세를 조회해 병합. 한 건이 실패해도 전체 수집은 계속하고 통계를 돌려준다."""
+    fetch_one = fetcher or onbid_detail_request
+    summary = {
+        "detail_ok": 0,
+        "detail_fail": 0,
+        "with_photos": 0,
+        "photos_total": 0,
+        "with_areas": 0,
+        "with_appraisals": 0,
+        "with_leases": 0,
+        "with_rights": 0,
+        "with_occupancy": 0,
+    }
+    total = len(items)
+    for i, rec in enumerate(items):
+        case_no = str(rec.get("caseNo") or "").strip()
+        pbct = _pbct_cdtn_from_url(rec.get("sourceUrl"))
+        detail: dict[str, Any] | None = None
+        if case_no:
+            try:
+                detail = fetch_one(service_key, case_no, pbct)
+            except Exception as e:  # noqa: BLE001 — 한 건 실패가 전체 수집을 막지 않게 (기존 thumb 유지)
+                log(f"[detail] {case_no} 조회 실패({type(e).__name__}) — 기존 썸네일만 유지")
+                detail = None
+        apply_detail_fields(rec, detail)
+        if detail is not None:
+            summary["detail_ok"] += 1
+        else:
+            summary["detail_fail"] += 1
+        if rec.get("photos"):
+            summary["with_photos"] += 1
+            summary["photos_total"] += len(rec["photos"])
+        if rec.get("areas"):
+            summary["with_areas"] += 1
+        if rec.get("appraisals"):
+            summary["with_appraisals"] += 1
+        if rec.get("leases"):
+            summary["with_leases"] += 1
+        if rec.get("rightsList"):
+            summary["with_rights"] += 1
+        if rec.get("occupancy"):
+            summary["with_occupancy"] += 1
+        if delay and i < total - 1:
+            time.sleep(delay)
+    return summary
+
+
+def _head_status(url: str, timeout: int = 20) -> int | None:
+    req = urllib.request.Request(url, method="HEAD", headers={"Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as res:
+            return int(getattr(res, "status", 200) or 200)
+    except urllib.error.HTTPError as e:
+        return int(e.code)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def verify_photo_urls(items: list[dict[str, Any]], sample: int = PHOTO_CHECK_SAMPLE) -> dict[str, int]:
+    """원본 사진 URL 이 실제로 HTTP 200 인지 항목을 고르게 훑어 HEAD 로 샘플 검증."""
+    with_photos = [rec for rec in items if rec.get("photos")]
+    if not with_photos or sample <= 0:
+        return {"checked": 0, "ok": 0}
+    step = max(1, len(with_photos) // sample)
+    targets = with_photos[::step][:sample]
+    checked = ok = 0
+    for rec in targets:
+        url = rec["photos"][0]
+        st = _head_status(url)
+        checked += 1
+        if st == 200:
+            ok += 1
+        else:
+            log(f"[photo] HTTP {st} — {rec.get('caseNo')}")
+    return {"checked": checked, "ok": ok}
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -1231,9 +1609,17 @@ def assemble(
 
 
 def build_document(
-    items: list[dict[str, Any]], counts: dict[str, int], months: int, molit_linked: bool, molit_endpoint: str | None = None
+    items: list[dict[str, Any]],
+    counts: dict[str, int],
+    months: int,
+    molit_linked: bool,
+    molit_endpoint: str | None = None,
+    detail_linked: bool = False,
 ) -> dict[str, Any]:
     molit_src = molit_endpoint or ("1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev" if molit_linked else "")
+    onbid_sources = ["onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2"]
+    if detail_linked:
+        onbid_sources.append("onbid:B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2")
     if molit_linked:
         source_note = (
             "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. "
@@ -1259,11 +1645,7 @@ def build_document(
                 else "실시간 온비드 공매 연동 · 실거래가 API 연결 대기"
             ),
             "generator": "scripts/fetch_public_data.py",
-            "sources": (
-                ["onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2", f"molit:{molit_src}"]
-                if molit_linked
-                else ["onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2"]
-            ),
+            "sources": onbid_sources + ([f"molit:{molit_src}"] if molit_linked else []),
             "assumptions": ASSUMPTIONS,
             "trade_months": months,
             "counts": counts,
@@ -1363,6 +1745,52 @@ def _fixture_onbid(end_dt: str) -> dict[str, Any]:
     }
 
 
+def _fixture_detail() -> dict[str, Any]:
+    """물건상세(getRlstDtlInf2, resultType=json) 응답 item 모양의 표본."""
+    base = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do"
+    return {
+        "cltrMngNo": "2026-0100-000001",
+        "pbctCdtnNo": 1234567,
+        "potoUrlList": [
+            {"urlAdr": base + "?atchFileLstNo=999&atchSn=2&hashCrpsNo=HASH&downloadImageKind=THNL_NM"},
+            {"urlAdr": base + "?atchFileLstNo=999&atchSn=3&hashCrpsNo=HASH&downloadImageKind=THNL_NM"},
+            {"urlAdr": base + "?atchFileLstNo=999&atchSn=2&hashCrpsNo=HASH&downloadImageKind=THNL_NM"},  # 중복
+            {"urlAdr": "javascript:alert(1)"},  # 무효 URL
+            {"urlAdr": " /op/cm/img.jpg?x=1&downloadImageKind=THNL_NM "},  # 상대경로 + 중간 파라미터
+        ],
+        "sqmsList": [
+            {"clandCont": "건물>건물", "sqmsCont": "49.8262㎡", "pursAlcCont": None,
+             "dtlCltrNm": "지분(총면적 50㎡ 1분의1 지분)"},
+            {"clandCont": "토지>대", "sqmsCont": "10.3954㎡", "pursAlcCont": None, "dtlCltrNm": None},
+        ],
+        "apslEvlClgList": [
+            {"apslEvlYmd": "20260430", "apslEvlOrgNm": "성진감정평가사사무소", "apslApprNm": None,
+             "apslEvlAmt": 295000000, "urlAdr": "https://www.onbid.co.kr/op/cm/appraisal_a.pdf"},
+            {"apslEvlYmd": "20260430", "apslEvlOrgNm": "성진감정평가사사무소", "apslApprNm": None,
+             "apslEvlAmt": 295000000, "urlAdr": "https://www.onbid.co.kr/op/cm/appraisal_b.pdf"},  # 같은 기관·일자·금액 → 묶음
+            {"apslEvlYmd": "20260101", "apslEvlOrgNm": "다른감정평가법인", "apslApprNm": None,
+             "apslEvlAmt": 290000000, "urlAdr": ""},
+        ],
+        "leasInfList": [
+            {"irstDivNm": "전입세대주", "cltrInprNm": "박**", "bidGrteeAmt": None, "mthrAmt": None,
+             "convGrteeAmt": None, "cfmtnYmd": None, "mvinYmd": "20240612"},
+            {"irstDivNm": "임차인", "cltrInprNm": "박**", "bidGrteeAmt": 250000000, "mthrAmt": 500000,
+             "convGrteeAmt": None, "cfmtnYmd": "20240510", "mvinYmd": "20240612"},
+            {"irstDivNm": "임차인", "cltrInprNm": "임**", "bidGrteeAmt": None, "mthrAmt": None,
+             "convGrteeAmt": None, "cfmtnYmd": None, "mvinYmd": None},  # 자리표시 행 → 제외
+        ],
+        "rgstPrmrInfList": [
+            {"irstDivNm": "위임기관", "cltrInprNm": "역****", "rgstYmd": "20250424", "inprStngAmt": None},
+            {"irstDivNm": "근저당권", "cltrInprNm": "주**", "rgstYmd": "20250107", "inprStngAmt": "48720000"},
+            {"irstDivNm": "압류", "cltrInprNm": "광***", "rgstYmd": "20241126", "inprStngAmt": "0"},
+        ],
+        "ocpyRelList": [],
+        "utlzPscdCont": "중2층 구조의 오피스텔로 이용중임",
+        "pytnMtrsCont": "- 본건은 권리신고 및 배분요구한 임차인이 임차보증금 전부를 배분 받지 못하는 경우 매수인이 인수부담할 수 있으므로 사전조사 후 입찰 바람",
+        "icdlCdtnCont": "",
+    }
+
+
 FIXTURE_MOLIT_XML = """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <response>
   <header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
@@ -1450,6 +1878,82 @@ def self_test() -> int:
                            "?atchFileLstNo=12242123&atchSn=1&hashCrpsNo=TESTHASH&downloadImageKind=THNL_NM"), apt["thumb"]
     assert off["thumb"] == "https://www.onbid.co.kr/op/cm/syc/file.do?atchFileLstNo=2&atchSn=1&downloadImageKind=THNL_NM", off["thumb"]
     assert counts["with_thumb"] == 2, counts
+
+    # 3-C) 물건상세(getRlstDtlInf2): 사진 원본 URL·면적·감정평가·임대차·권리 요약 파서
+    detail = _fixture_detail()
+    d_base = ("https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do"
+              "?atchFileLstNo=999&atchSn=2&hashCrpsNo=HASH")
+    assert clean_photo_url(None) is None and clean_photo_url("javascript:alert(1)") is None
+    # 썸네일 지정(downloadImageKind)을 떼어 원본 해상도 URL 로
+    assert clean_photo_url(d_base + "&downloadImageKind=THNL_NM") == d_base
+    assert clean_photo_url("?downloadImageKind=THNL_NM&atchSn=2") is None
+    assert clean_photo_url("u?downloadImageKind=THNL_NM&atchSn=2") is None
+    assert clean_photo_url("/op/cm/img.jpg?x=1&downloadImageKind=THNL_NM") == "https://www.onbid.co.kr/op/cm/img.jpg?x=1"
+    photos = normalize_photos(detail)
+    assert photos == [d_base, d_base.replace("atchSn=2", "atchSn=3"),
+                      "https://www.onbid.co.kr/op/cm/img.jpg?x=1"], photos
+    areas = normalize_areas(detail)
+    assert areas == [
+        {"label": "건물", "size": "49.83㎡", "detail": "지분(총면적 50㎡ 1분의1 지분)"},
+        {"label": "토지", "size": "10.40㎡"},
+    ], areas
+    ap = normalize_appraisals(detail)
+    assert len(ap) == 2 and ap[0]["org"] == "성진감정평가사사무소" and ap[0]["date"] == "2026-04-30", ap
+    assert ap[0]["amount"] == 29500 and ap[0]["url"] == "https://www.onbid.co.kr/op/cm/appraisal_a.pdf", ap
+    assert ap[1]["amount"] == 29000 and ap[1]["url"] is None, ap
+    le = normalize_leases(detail)
+    assert len(le) == 2, le  # 자리표시 행 제외
+    assert le[0]["kind"] == "전입세대주" and le[0]["movedIn"] == "2024-06-12" and le[0]["deposit"] is None, le[0]
+    assert le[1]["deposit"] == 25000 and le[1]["monthly"] == 50 and le[1]["confirmed"] == "2024-05-10", le[1]
+    rg = normalize_rights(detail)
+    assert len(rg) == 3 and rg[0]["kind"] == "위임기관" and rg[0]["amount"] is None, rg
+    assert rg[1]["kind"] == "근저당권" and rg[1]["amount"] == 4872 and rg[1]["date"] == "2025-01-07", rg[1]
+    assert rg[2]["kind"] == "압류" and rg[2]["amount"] is None, rg[2]  # 설정금액 0 은 미표시
+    assert normalize_occupancy(detail) == []
+    occ = normalize_occupancy({"ocpyRelList": [{"ocpyDivNm": "소유자", "cltrInprNm": "홍**", "mvinYmd": None}]})
+    assert occ == [{"label": "구분", "value": "소유자"}, {"label": "성명", "value": "홍**"}], occ
+    assert normalize_occupancy({"ocpyRelList": ""}) == [] and normalize_occupancy({}) == []
+    # 면적상세 목록이 없으면 토지·건물 면적 숫자로 대체
+    assert normalize_areas({"sqmsList": [], "landSqms": 3.87, "bldSqms": 26.68}) == [
+        {"label": "토지", "size": "3.87㎡"}, {"label": "건물", "size": "26.68㎡"}
+    ]
+    assert normalize_areas({}) == []
+    assert _pbct_cdtn_from_url("https://x/y.do?pbctCdtnNo=6223778&a=1") == "6223778"
+    assert _pbct_cdtn_from_url(None) is None and _pbct_cdtn_from_url("https://x/y.do") is None
+
+    # 3-D) 상세 병합 + 실패 격리 — 실패한 물건은 기존 thumb 유지, 전체 수집은 계속
+    rec1 = dict(items[0])
+    apply_detail_fields(rec1, detail)
+    assert rec1["photos"] == photos and rec1["leaseCount"] == 2 and rec1["areas"] == areas, rec1
+    assert rec1["useNote"] == "중2층 구조의 오피스텔로 이용중임" and "인수부담" in (rec1["specialNote"] or ""), rec1
+    assert "occupancy" not in rec1 and rec1["thumb"] == items[0]["thumb"]
+    fake_detail_calls: list[tuple[str, Any]] = []
+
+    def fake_detail_fetch(service_key: str, case_no: str, pbct: str | None = None):
+        fake_detail_calls.append((case_no, pbct))
+        if case_no == items[0]["caseNo"]:
+            raise RuntimeError("상세 API 오류(테스트)")
+        return detail
+
+    d_items = [dict(items[0]), dict(items[1])]
+    d_sum = fetch_details_for_items(d_items, "TESTKEY", delay=0, fetcher=fake_detail_fetch)
+    assert d_sum["detail_ok"] == 1 and d_sum["detail_fail"] == 1, d_sum
+    assert d_sum["with_photos"] == 1 and d_sum["photos_total"] == 3, d_sum
+    assert d_sum["with_leases"] == 1 and d_sum["with_appraisals"] == 1 and d_sum["with_rights"] == 1, d_sum
+    assert d_items[0]["photos"] == [] and d_items[0]["leases"] == [] and d_items[0]["leaseCount"] == 0
+    assert d_items[0]["thumb"] == items[0]["thumb"], "실패해도 기존 썸네일 유지"
+    assert d_items[1]["photos"] == photos and d_items[1]["leaseCount"] == 2
+    assert fake_detail_calls[0][1] == "1234567" and len(fake_detail_calls) == 2, fake_detail_calls
+    # 원본 사진 URL 샘플 HTTP 200 검증(가짜 HEAD)
+    real_head = globals()["_head_status"]
+    globals()["_head_status"] = lambda url, timeout=20: 200 if url == d_base else 404
+    try:
+        pv = verify_photo_urls(d_items, sample=4)
+        assert pv == {"checked": 1, "ok": 1}, pv
+    finally:
+        globals()["_head_status"] = real_head
+    doc_d = build_document(d_items, dict(counts), months=2, molit_linked=False, detail_linked=True)
+    assert "onbid:B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2" in doc_d["meta"]["sources"], doc_d["meta"]["sources"]
 
     # 3-B) 온비드 단독 모드(MOLIT 키 없음): 시세·거래량 null, marketBasis appraisal
     items2, counts2 = assemble(onbid_items(payload), [], months=2, max_items=10, today=today, molit_linked=False)
@@ -1570,6 +2074,48 @@ def geocode_only(args: argparse.Namespace) -> int:
     return 0
 
 
+def detail_only(args: argparse.Namespace) -> int:
+    """기존 properties.json 의 물건상세(사진·면적·감정평가·권리/임대차)만 다시 받아 병합(목록·실거래·지오코딩 재수집 없음)."""
+    path: Path = args.out
+    if not path.exists():
+        print(f"[오류] {path} 파일이 없습니다.", file=sys.stderr)
+        return 1
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    items = doc.get("items")
+    if not isinstance(items, list) or not items:
+        print("[오류] items 가 비어 있어 상세를 조회할 물건이 없습니다.", file=sys.stderr)
+        return 1
+    onbid_key = (os.environ.get("ONBID_API_KEY") or "").strip()
+    if not onbid_key:
+        print("[오류] 환경변수 ONBID_API_KEY 가 없어 물건상세를 조회할 수 없습니다.", file=sys.stderr)
+        return 1
+    log(f"[detail] 기존 {len(items)}건 물건상세 조회 시작… (간격 {args.detail_delay}s)")
+    summary = fetch_details_for_items(items, onbid_key, delay=args.detail_delay)
+    log(
+        f"[detail] 완료 성공={summary['detail_ok']} 실패={summary['detail_fail']} · "
+        f"사진={summary['with_photos']}건(총 {summary['photos_total']}장) · 면적={summary['with_areas']} · "
+        f"감정평가={summary['with_appraisals']} · 임대차={summary['with_leases']} · 권리={summary['with_rights']} · 점유={summary['with_occupancy']}"
+    )
+    pv = verify_photo_urls(items, args.photo_check_sample)
+    log(f"[photo] 원본 사진 URL 샘플 HTTP 200 = {pv['ok']}/{pv['checked']}")
+    meta = doc.setdefault("meta", {})
+    counts = meta.setdefault("counts", {})
+    counts.update(summary)
+    counts["photo_sample_checked"] = pv["checked"]
+    counts["photo_sample_ok"] = pv["ok"]
+    srcs = meta.setdefault("sources", [])
+    detail_src = "onbid:B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
+    if detail_src not in srcs:
+        srcs.append(detail_src)
+    if args.dry_run:
+        print(json.dumps({"meta": meta, "sample_items": items[:2]}, ensure_ascii=False, indent=2))
+        print("[dry-run] 파일 미기록")
+        return 0
+    write_json_atomic(path, doc)
+    print(f"[완료] {path} 물건상세 반영 — 사진 {summary['with_photos']}건 / {summary['photos_total']}장")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="온비드 공매 (+ 국토부 아파트 실거래가) → data/properties.json")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="출력 경로 (기본 data/properties.json)")
@@ -1580,6 +2126,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--onbid-raw-json", type=Path, default=None, help="(개발용) 이미 받아 둔 온비드 원본 JSON 파일 재사용")
     ap.add_argument("--geocode-cache", type=Path, default=DEFAULT_GEOCODE_CACHE, help="지오코딩 캐시 파일 (기본 data/geocode_cache.json)")
     ap.add_argument("--geocode-only", action="store_true", help="기존 --out 파일의 좌표만 지오코딩해 보강(온비드·국토부 재수집 없음)")
+    ap.add_argument("--detail-only", action="store_true", help="기존 --out 파일의 물건상세(사진·면적·감정평가·권리/임대차)만 다시 받아 병합")
+    ap.add_argument("--skip-detail", action="store_true", help="물건상세 조회(사진·면적·감정평가·권리/임대차)를 건너뜀")
+    ap.add_argument("--detail-delay", type=float, default=DETAIL_FETCH_DELAY, help="물건상세 조회 간격 초 (기본 0.15)")
+    ap.add_argument("--photo-check-sample", type=int, default=PHOTO_CHECK_SAMPLE, help="원본 사진 URL HTTP 200 샘플 검증 건수 (기본 6, 0=건너뜀)")
     ap.add_argument("--no-geocode", action="store_true", help="좌표 지오코딩을 건너뜀")
     ap.add_argument("--refresh-geocode", action="store_true", help="캐시를 무시하고 다시 지오코딩")
     ap.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 결과 요약만 출력")
@@ -1592,6 +2142,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.geocode_only:
         return geocode_only(args)
+
+    if args.detail_only:
+        return detail_only(args)
 
     onbid_key = (os.environ.get("ONBID_API_KEY") or "").strip()
     molit_key = (os.environ.get("MOLIT_API_KEY") or "").strip()
@@ -1612,9 +2165,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.onbid_raw_json:
         raws = json.loads(args.onbid_raw_json.read_text(encoding="utf-8"))
-        log(f"[1/4] 캐시된 온비드 원본 {len(raws)}건 사용 ({args.onbid_raw_json.name})")
+        log(f"[1/5] 캐시된 온비드 원본 {len(raws)}건 사용 ({args.onbid_raw_json.name})")
     else:
-        log("[1/4] 온비드 공매 물건목록 수집 중…")
+        log("[1/5] 온비드 공매 물건목록 수집 중…")
         raws = fetch_onbid(onbid_key, max_pages=args.onbid_pages)
     log(f"      온비드 원본 {len(raws)}건")
 
@@ -1630,15 +2183,15 @@ def main(argv: list[str] | None = None) -> int:
     if molit_linked:
         lawd_codes = sorted({ob.sgg_code for ob, _ in candidates if ob.type == "아파트" and ob.sgg_code})
         if lawd_codes:
-            log(f"[2/4] 국토부 아파트 실거래가 수집 중… 대상 시군구 {len(lawd_codes)}개 · 최근 {args.months}개월")
+            log(f"[2/5] 국토부 아파트 실거래가 수집 중… 대상 시군구 {len(lawd_codes)}개 · 최근 {args.months}개월")
             trades = fetch_molit(molit_key, lawd_codes, args.months)
             log(f"      실거래 {len(trades)}건 · 엔드포인트 {MOLIT_URLS[MOLIT_URL_STATE['idx']].split('/')[-1]}")
         else:
-            log("[2/4] 국토부 실거래 조회 대상 아파트 물건(시군구 코드 확보)이 없어 건너뜁니다.")
+            log("[2/5] 국토부 실거래 조회 대상 아파트 물건(시군구 코드 확보)이 없어 건너뜁니다.")
     else:
-        log("[2/4] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
+        log("[2/5] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
 
-    log("[3/4] 매칭·조립 중…")
+    log("[3/5] 매칭·조립 중…")
     items, counts = assemble(
         [raw for _, raw in candidates], trades, args.months, args.max_items,
         today=today, molit_linked=molit_linked, max_per_region=args.max_per_region,
@@ -1649,12 +2202,33 @@ def main(argv: list[str] | None = None) -> int:
         print("[안내] 조건을 만족하는 물건이 0건이라 기존 데이터를 유지합니다.")
         return 0
 
-    endpoint = MOLIT_URLS[MOLIT_URL_STATE["idx"]] if molit_linked else ""
-    doc = build_document(items, counts, args.months, molit_linked, molit_endpoint=endpoint)
-    if args.no_geocode:
-        log("[4/4] 지오코딩 건너뜀 (--no-geocode)")
+    # [4/5] 물건상세 — 사진·면적·감정평가·임대차·권리 (한 건 실패해도 전체는 계속)
+    if args.skip_detail:
+        log("[4/5] 물건상세 조회 건너뜀 (--skip-detail)")
     else:
-        log(f"[4/4] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()}")
+        log(f"[4/5] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건 · 간격 {args.detail_delay}s")
+        d_sum = fetch_details_for_items(items, onbid_key, delay=args.detail_delay)
+        counts.update(d_sum)
+        log(
+            f"      상세 성공={d_sum['detail_ok']} 실패={d_sum['detail_fail']} · "
+            f"사진={d_sum['with_photos']}건(총 {d_sum['photos_total']}장) · 면적={d_sum['with_areas']} · "
+            f"감정평가={d_sum['with_appraisals']} · 임대차={d_sum['with_leases']} · "
+            f"권리={d_sum['with_rights']} · 점유={d_sum['with_occupancy']}"
+        )
+        pv = verify_photo_urls(items, args.photo_check_sample)
+        counts["photo_sample_checked"] = pv["checked"]
+        counts["photo_sample_ok"] = pv["ok"]
+        if pv["checked"]:
+            log(f"[photo] 원본 사진 URL 샘플 HTTP 200 = {pv['ok']}/{pv['checked']}")
+
+    endpoint = MOLIT_URLS[MOLIT_URL_STATE["idx"]] if molit_linked else ""
+    doc = build_document(
+        items, counts, args.months, molit_linked, molit_endpoint=endpoint, detail_linked=not args.skip_detail
+    )
+    if args.no_geocode:
+        log("[5/5] 지오코딩 건너뜀 (--no-geocode)")
+    else:
+        log(f"[5/5] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()}")
         summary = geocode_items(items, cache_path=args.geocode_cache, refresh=args.refresh_geocode)
         apply_geocode_meta(doc, summary)
         b = summary["breakdown"]
