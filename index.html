@@ -491,6 +491,21 @@
     min-height: 40px;
     font-size: 13px;
   }
+  .of-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-part);
+    background: var(--card);
+    font-size: 12px;
+    color: var(--quiet);
+  }
+  .of-hint[hidden] { display: none; }
+  .of-hint strong { color: var(--text); }
 
   /* List */
   .list {
@@ -604,6 +619,7 @@
   }
   .mv.pos { color: var(--green); }
   .mv.neg { color: var(--red); }
+  .mv.muted { color: var(--quiet); font-weight: 600; }
 
   .item-foot {
     display: flex;
@@ -956,6 +972,19 @@
             <span></span>
           </span>
         </label>
+
+        <div class="divider-gap"></div>
+
+        <label class="toggle-row" for="chkOverfail">
+          <div>
+            <div class="t-label">과유찰·초저가 물건 제외</div>
+            <div class="t-desc">유찰 6회 이상 · 최저가가 감정가 30% 미만인 물건 숨김</div>
+          </div>
+          <span class="switch">
+            <input id="chkOverfail" type="checkbox" checked>
+            <span></span>
+          </span>
+        </label>
       </div>
     </aside>
 
@@ -991,6 +1020,11 @@
             <option value="dist">기준점 거리순</option>
           </select>
         </div>
+      </div>
+
+      <div class="of-hint" id="overfailHint" hidden>
+        <span id="overfailHintText"></span>
+        <button class="btn btn-small" id="btnShowOverfail" type="button"></button>
       </div>
 
       <div class="list" id="list">
@@ -1105,6 +1139,7 @@
     fail: '0',
     vol: '0',
     safe: 'true',
+    overfail: 'hide',
     sort: 'score'
   };
   const URL_KEYS = Object.keys(DEFAULT_STATE);
@@ -1140,6 +1175,10 @@
   const selFail = document.getElementById('selFail');
   const selVol = document.getElementById('selVol');
   const chkSafe = document.getElementById('chkSafe');
+  const chkOverfail = document.getElementById('chkOverfail');
+  const overfailHint = document.getElementById('overfailHint');
+  const overfailHintText = document.getElementById('overfailHintText');
+  const btnShowOverfail = document.getElementById('btnShowOverfail');
   const selSort = document.getElementById('selSort');
   const stylePresets = document.getElementById('stylePresets');
   const styleDesc = document.getElementById('styleDesc');
@@ -1227,6 +1266,7 @@
     out.fail = validOption(selFail, s.fail) || DEFAULT_STATE.fail;
     out.vol = validOption(selVol, s.vol) || DEFAULT_STATE.vol;
     out.safe = (s.safe === 'false' || s.safe === '0' || s.safe === false) ? 'false' : 'true';
+    out.overfail = (s.overfail === 'show' || s.overfail === 'false' || s.overfail === false) ? 'show' : 'hide';
     out.sort = validOption(selSort, s.sort) || DEFAULT_STATE.sort;
     return out;
   }
@@ -1245,6 +1285,7 @@
     selFail.value = st.fail;
     selVol.value = st.vol;
     chkSafe.checked = st.safe === 'true';
+    chkOverfail.checked = st.overfail !== 'show';
     selSort.value = st.sort;
     syncBudgetChips();
     syncStyleUI(st.style);
@@ -1275,6 +1316,7 @@
       fail: selFail.value,
       vol: selVol.value,
       safe: chkSafe.checked ? 'true' : 'false',
+      overfail: chkOverfail.checked ? 'hide' : 'show',
       sort: selSort.value
     };
   }
@@ -1414,7 +1456,7 @@
     const failScore = fails <= 0 ? 35 : fails <= 3 ? 65 : fails <= 5 ? 48 : fails <= 9 ? 25 : 8;
     const ddayScore = dday == null ? 15 : dday <= 14 ? 35 : dday <= 30 ? 28 : dday <= 45 ? 22 : 15;
     const riskScore = failScore + ddayScore;
-    const overFail = fails >= 6 || ultraLow;
+    const overFail = fails >= 6 || bidToAppraisal < 0.30;
 
     const comps = { volume: volumeScore, margin: marginScore, trust: trustScore, profit: profitScore, risk: riskScore };
     const styleDef = STYLE_PRESETS[currentStyle] || STYLE_PRESETS.balanced;
@@ -1439,7 +1481,7 @@
     return {
       bidPrice, loan, acqTax, cashNeeded, grossGain, capGainsTax, netProfit, roi,
       discountPct, score, grade, distKm, distRefLabel: ref.label, distIsUser: !!ref.isUser,
-      marketVal, marketIsAppraisal, overFail, ultraLow, bidToAppraisal,
+      marketVal, marketIsAppraisal, profitKnown: item.market != null, overFail, ultraLow, bidToAppraisal,
       comps, contrib, weights, styleKey: currentStyle, styleLabel: styleDef.label,
       parts: comps
     };
@@ -1474,6 +1516,7 @@
     const failMin = Number(selFail.value);
     const volMin = Number(selVol.value);
     const safeOnly = chkSafe.checked;
+    const hideOverfail = chkOverfail.checked;
     const sortBy = selSort.value;
 
     const isNation = region === '전국';
@@ -1483,6 +1526,7 @@
     resultHeading.textContent = favOnly ? '관심 물건 목록' : `${region} · ${rLabel}`;
 
     const rows = [];
+    let overfailSkipped = 0;
     for (const item of ITEMS) {
       const m = calcMetrics(item);
       if (!m) continue;
@@ -1507,11 +1551,17 @@
       if ((Number(item.vol) || 0) < volMin) continue;
       if (safeOnly && item.rights === 'risk') continue;
       if (!favOnly && budget < 99999 && m.cashNeeded > budget * 1.35) continue;
+      if (!favOnly && hideOverfail && m.overFail) { overfailSkipped++; continue; }
       rows.push({ item, m });
     }
 
     rows.sort((a, b) => {
-      if (sortBy === 'profit') return b.m.netProfit - a.m.netProfit;
+      if (sortBy === 'profit') {
+        const pa = a.m.profitKnown ? a.m.netProfit : -Infinity;
+        const pb = b.m.profitKnown ? b.m.netProfit : -Infinity;
+        if (pa === pb) return b.m.score - a.m.score;
+        return pb - pa;
+      }
       if (sortBy === 'dday') return (a.item.dday == null ? 9999 : Number(a.item.dday)) - (b.item.dday == null ? 9999 : Number(b.item.dday));
       if (sortBy === 'discount') return b.m.discountPct - a.m.discountPct;
       if (sortBy === 'cash') return a.m.cashNeeded - b.m.cashNeeded;
@@ -1523,10 +1573,22 @@
     statTop.innerHTML = rows.length ? `${Math.max(...rows.map(r => r.m.score))}<small>/100</small>` : `-<small>/100</small>`;
     const soonCount = rows.filter(r => r.item.dday != null && Number(r.item.dday) <= 7).length;
     statSoon.innerHTML = `${soonCount}<small>건</small>`;
-    liveSummary.textContent = `조건 통과 물건 ${rows.length}건, 7일 내 기일 임박 ${soonCount}건.`;
+    const showOverfailHint = hideOverfail && !favOnly && overfailSkipped > 0;
+    liveSummary.textContent = `조건 통과 물건 ${rows.length}건, 7일 내 기일 임박 ${soonCount}건.${showOverfailHint ? ` 과유찰·초저가 제외 ${overfailSkipped}건.` : ''}`;
+
+    if (overfailHint) {
+      overfailHint.hidden = !showOverfailHint;
+      if (showOverfailHint) {
+        overfailHintText.innerHTML = `과유찰·초저가 물건 <strong>${overfailSkipped}건</strong>을 제외했어요.`;
+        btnShowOverfail.textContent = `과유찰 제외 해제로 ${overfailSkipped}건 더 보기`;
+      }
+    }
 
     if (!rows.length) {
-      listEl.innerHTML = `<div class="empty"><strong>조건에 맞는 물건이 없어요</strong>실투자금 한도를 올리거나 반경을 넓혀 보세요.</div>`;
+      const showBtn = showOverfailHint
+        ? `<div style="margin-top:12px"><button class="btn btn-small btn-primary js-show-overfail" type="button">과유찰 제외 해제로 ${overfailSkipped}건 더 보기</button></div>`
+        : '';
+      listEl.innerHTML = `<div class="empty"><strong>조건에 맞는 물건이 없어요</strong>실투자금 한도를 올리거나 반경을 넓혀 보세요.${showBtn}</div>`;
       return;
     }
 
@@ -1550,7 +1612,14 @@
       const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
       const marketLabel = m.marketIsAppraisal ? '감정가 대비 갭' : '시세 할인율';
       const marketTag = m.marketIsAppraisal ? `<span class="tag amber">시세 미확인</span>` : '';
-      const marketFoot = m.marketIsAppraisal ? '시세 미확인(감정가 기준)' : `시세 ${fmtMan(item.market)}`;
+      const marketFootBase = m.marketIsAppraisal ? '시세 미확인(감정가 기준)' : `시세 ${fmtMan(item.market)}`;
+      const marketFoot = m.overFail ? `${marketFootBase} · 권리·인수보증금 확인 필요` : marketFootBase;
+      const profitHtml = m.profitKnown
+        ? `<div class="mv ${profitCls}">${fmtMan(m.netProfit)}</div>`
+        : `<div class="mv muted">확인 불가</div>`;
+      const gapTileHtml = m.overFail
+        ? `<div class="m"><div class="mk">최저/감정</div><div class="mv">감정가의 ${(m.bidToAppraisal * 100).toFixed(1)}%</div></div>`
+        : `<div class="m"><div class="mk">${marketLabel}</div><div class="mv">-${m.discountPct.toFixed(1)}%</div></div>`;
 
       return `
         <article class="item" data-id="${escAttr(item.id)}" tabindex="0" role="button" aria-label="${escAttr(item.title)} 상세 보기">
@@ -1577,8 +1646,8 @@
 
           <div class="metrics">
             <div class="m"><div class="mk">예상 실투자</div><div class="mv">${fmtMan(m.cashNeeded)}</div></div>
-            <div class="m"><div class="mk">세후 순수익</div><div class="mv ${profitCls}">${fmtMan(m.netProfit)}</div></div>
-            <div class="m"><div class="mk">${marketLabel}</div><div class="mv">-${m.discountPct.toFixed(1)}%</div></div>
+            <div class="m"><div class="mk">세후 순수익</div>${profitHtml}</div>
+            ${gapTileHtml}
             <div class="m"><div class="mk">월 거래량</div><div class="mv">${volTxt}</div></div>
           </div>
 
@@ -1612,7 +1681,7 @@
     }));
     const overFailPct = m.bidToAppraisal != null ? Math.round(m.bidToAppraisal * 100) : null;
     const overFailHtml = m.overFail
-      ? `<p class="overfail-warn">⚠ 과유찰 주의 — 유찰 ${esc(item.fails == null ? 0 : item.fails)}회${overFailPct != null ? ` · 최저가/감정가 ${overFailPct}%` : ''}. 초저가·과유찰 물건은 낙찰가율·하자·권리 리스크를 원문 공고문과 현황조사서로 반드시 확인하세요.</p>`
+      ? `<p class="overfail-warn">⚠ 과유찰 주의 — 유찰 ${esc(item.fails == null ? 0 : item.fails)}회${overFailPct != null ? ` · 최저가/감정가 ${overFailPct}%` : ''}. 초저가·과유찰 물건은 낙찰가율·하자·권리·인수보증금을 원문 공고문과 현황조사서로 반드시 확인하세요.</p>`
       : '';
     const coordLine = item.addr
       ? `<br><span style="color:var(--quiet)">위치: ${esc(item.addr)}</span>`
@@ -1626,7 +1695,7 @@
     const unitsTxt = item.units ? `${Number(item.units).toLocaleString()}세대` : '세대수 미상';
     const yearTxt = item.year ? `준공 ${item.year}년` : '준공연도 미상';
     const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
-    const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인 · 예상 매도가 대체)' : '최근 실거래 시세 (예상 매도가)';
+    const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인)' : '최근 실거래 시세 (예상 매도가)';
     const distLine = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';
     const sourceLink = item.sourceUrl
       ? `<a class="btn" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
@@ -1652,8 +1721,9 @@
         <div class="kv-row"><span class="k">취득세·인수금·수리·명도</span><span class="v">+${fmtMan(m.acqTax + (Number(item.assumed) || 0) + (Number(item.repair) || 0) + (Number(item.eviction) || 0))}원</span></div>
         <div class="kv-row total"><span class="k">필요 실투자금</span><span class="v">${fmtMan(m.cashNeeded)}원</span></div>
         <div class="kv-row"><span class="k">${marketRowLabel}</span><span class="v">${fmtMan(m.marketVal)}원</span></div>
-        <div class="kv-row"><span class="k">예상 양도세 (선택 기준)</span><span class="v">-${fmtMan(m.capGainsTax)}원</span></div>
-        <div class="kv-row total"><span class="k">세후 예상 순수익</span><span class="v" style="color:${m.netProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtMan(m.netProfit)}원 (ROI ${m.roi.toFixed(1)}%)</span></div>
+        <div class="kv-row"><span class="k">예상 양도세 (선택 기준)</span>${m.profitKnown ? `<span class="v">-${fmtMan(m.capGainsTax)}원</span>` : `<span class="v" style="color:var(--quiet)">확인 불가</span>`}</div>
+        <div class="kv-row total"><span class="k">세후 예상 순수익</span>${m.profitKnown ? `<span class="v" style="color:${m.netProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtMan(m.netProfit)}원 (ROI ${m.roi.toFixed(1)}%)</span>` : `<span class="v" style="color:var(--quiet)">확인 불가</span>`}</div>
+        ${m.profitKnown ? '' : `<p class="sheet-note" style="margin-top:4px">실거래 시세가 확인되지 않아 순수익·ROI·양도세는 계산하지 않아요.</p>`}
       </div>
 
       <div class="subcard">
@@ -1900,6 +1970,7 @@
   selFail.addEventListener('change', () => commit());
   selVol.addEventListener('change', () => commit());
   chkSafe.addEventListener('change', () => commit());
+  chkOverfail.addEventListener('change', () => commit());
   selSort.addEventListener('change', () => commit());
 
   btnFavOnly.addEventListener('click', () => {
@@ -1910,7 +1981,14 @@
     render();
   });
 
+  function showOverfailItems() {
+    chkOverfail.checked = false;
+    commit();
+  }
+  btnShowOverfail.addEventListener('click', showOverfailItems);
+
   listEl.addEventListener('click', e => {
+    if (e.target.closest('.js-show-overfail')) { showOverfailItems(); return; }
     const card = e.target.closest('.item');
     if (card) openDetail(card.dataset.id);
   });
