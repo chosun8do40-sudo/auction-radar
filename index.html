@@ -1246,6 +1246,80 @@
     color: var(--quiet);
     line-height: 1.5;
   }
+  .sim-disclaimer.legal {
+    background: var(--amber-bg);
+    color: var(--amber);
+    font-weight: 600;
+  }
+
+  /* 임차인 대항력 자동 분석 요약·배지 */
+  .dh-summary {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dh-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .dh-row .dh-k { color: var(--quiet); font-weight: 600; flex-shrink: 0; }
+  .dh-row .dh-v {
+    font-weight: 700;
+    text-align: right;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+  }
+  .dh-est { font-weight: 800; }
+  .rec-note {
+    margin-top: 4px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--quiet);
+  }
+  .rec-note.warn { color: var(--amber); font-weight: 600; }
+  .dh-toggle {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--card);
+  }
+  .dh-legal {
+    margin: 10px 0 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--amber-bg);
+    color: var(--amber);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .sim-inline-note {
+    margin: -2px 0 4px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--quiet);
+  }
+  .sim-inline-note.off { color: var(--amber); font-weight: 600; }
+  .sim-chip.warn { background: var(--amber-bg); color: var(--amber); }
+  .sim-toggle {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--fill);
+    border: 1px solid var(--fill-strong);
+  }
   @media (max-width: 480px) {
     .sim-sheet {
       padding: 16px 14px calc(20px + env(safe-area-inset-bottom));
@@ -1610,6 +1684,19 @@
             <span></span>
           </span>
         </label>
+
+        <div class="divider-gap"></div>
+
+        <label class="toggle-row" for="chkDaehang">
+          <div>
+            <div class="t-label">대항력 보증금 충당금 자동 반영</div>
+            <div class="t-desc">대항력 있음 임차인 보증금을 인수보증금으로 잡아 실투자금·순수익에 보수적으로 반영</div>
+          </div>
+          <span class="switch">
+            <input id="chkDaehang" type="checkbox" checked>
+            <span></span>
+          </span>
+        </label>
       </div>
     </aside>
 
@@ -1842,6 +1929,7 @@
   const selVol = document.getElementById('selVol');
   const chkSafe = document.getElementById('chkSafe');
   const chkOverfail = document.getElementById('chkOverfail');
+  const chkDaehang = document.getElementById('chkDaehang');
   const overfailHint = document.getElementById('overfailHint');
   const overfailHintText = document.getElementById('overfailHintText');
   const btnShowOverfail = document.getElementById('btnShowOverfail');
@@ -1897,6 +1985,10 @@
   let lastFocused = null;
   let galleryNav = null;
   let simLastFocused = null;
+  let detailItemId = null;
+  let simItemId = null;
+  // 대항력 있음 임차인 보증금을 인수보증금(충당금)으로 자동 반영할지 — 기본 ON, URL 파라미터와는 무관하게 localStorage에만 저장
+  let daehangAssumeOn = store.get('daehang_assume', 'true') !== 'false';
   let lbPhotos = [];
   let lbIdx = 0;
   let lbTitleText = '';
@@ -2077,6 +2169,178 @@
     return { lat: 37.4138, lng: 127.5183, label: '기준점', unknown: true };
   }
 
+  // ── 임차인 대항력 자동 분석 ─────────────────────────────
+  // 주택임대차보호법: 대항력은 전입신고 다음 날 00:00에 생긴다.
+  // → 전입일이 말소기준권리일보다 앞서면 대항력 있음, 같거나 뒤면 대항력 없음으로 판정한다.
+  const BASE_RIGHT_RE = /근저당|저당|압류|가압류|담보가등기|경매개시결정|강제경매|임의경매/;
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  // 만원 단위 금액 파서 — 숫자(만원)와 "2억 5,000만원" 같은 한글 금액 문자열을 모두 만원 숫자로 바꾼다.
+  function parseManWon(v) {
+    if (v == null) return null;
+    if (typeof v === 'number') return (isFinite(v) && v > 0) ? Math.round(v) : null;
+    let s = String(v).trim();
+    if (!s) return null;
+    s = s.replace(/\s+/g, '').replace(/원$/, '');
+    if (!s) return null;
+    if (/^[\d,]+(?:\.\d+)?$/.test(s)) {
+      const n = Number(s.replace(/,/g, ''));
+      return (isFinite(n) && n > 0) ? Math.round(n) : null;
+    }
+    let total = 0;
+    let matched = false;
+    let rest = s;
+    const take = (re, mult) => {
+      const m = rest.match(re);
+      if (!m) return;
+      const n = Number(m[1].replace(/,/g, ''));
+      if (!isFinite(n)) return;
+      total += n * mult;
+      rest = rest.replace(m[0], '');
+      matched = true;
+    };
+    take(/([\d,]+(?:\.\d+)?)억/, 10000);
+    take(/([\d,]+(?:\.\d+)?)천만/, 1000);
+    take(/([\d,]+(?:\.\d+)?)백만/, 100);
+    take(/([\d,]+(?:\.\d+)?)십만/, 10);
+    take(/([\d,]+(?:\.\d+)?)만/, 1);
+    if (matched) {
+      if (/^[\d,]+(?:\.\d+)?$/.test(rest)) total += Number(rest.replace(/,/g, ''));
+      return total > 0 ? Math.round(total) : null;
+    }
+    const n = Number(s.replace(/,/g, ''));
+    return (isFinite(n) && n > 0) ? Math.round(n) : null;
+  }
+
+  // 말소기준권리 후보: 날짜가 있는 권리 중 근저당·저당·압류·가압류·담보가등기·경매개시결정 등에 해당하는 가장 빠른 것.
+  // (전세권은 소멸 여부를 단정하지 않고 참고용으로만 별도 안내한다.)
+  function findBaseRight(rightsList) {
+    let best = null;
+    for (const r of rightsList || []) {
+      if (!r) continue;
+      const kind = String(r.kind || '');
+      const date = String(r.date || '');
+      if (!ISO_DATE_RE.test(date) || !BASE_RIGHT_RE.test(kind)) continue;
+      if (!best || date < best.date) {
+        best = {
+          kind,
+          date,
+          holder: String(r.holder || ''),
+          amount: r.amount == null ? null : r.amount
+        };
+      }
+    }
+    return best;
+  }
+
+  // 같은 임차인(성명·전입일 동일)의 전입세대주·임차인·임차권 행은 한 사람으로 묶는다.
+  function groupLeases(leases) {
+    const groups = [];
+    const index = new Map();
+    (leases || []).forEach((l, i) => {
+      if (!l) return;
+      const name = String(l.name || '').trim();
+      const movedIn = ISO_DATE_RE.test(String(l.movedIn || '')) ? String(l.movedIn) : null;
+      const key = name ? `${name}|${movedIn || ''}` : `__row${i}`;
+      let g = index.get(key);
+      if (!g) {
+        g = { key, name, kinds: [], deposit: null, monthly: null, converted: null, confirmed: null, movedIn: null, rowCount: 0 };
+        index.set(key, g);
+        groups.push(g);
+      }
+      g.rowCount += 1;
+      const kind = String(l.kind || '').trim();
+      if (kind && !g.kinds.includes(kind)) g.kinds.push(kind);
+      const dep = parseManWon(l.deposit);
+      if (dep != null && (g.deposit == null || dep > g.deposit)) g.deposit = dep;
+      const conv = parseManWon(l.converted);
+      if (conv != null && (g.converted == null || conv > g.converted)) g.converted = conv;
+      const mon = parseManWon(l.monthly);
+      if (mon != null && (g.monthly == null || mon > g.monthly)) g.monthly = mon;
+      if (!g.confirmed && ISO_DATE_RE.test(String(l.confirmed || ''))) g.confirmed = String(l.confirmed);
+      if (!g.movedIn && movedIn) g.movedIn = movedIn;
+    });
+    return groups;
+  }
+
+  function leaseAmountMan(g) {
+    if (g.converted != null && g.converted > 0) return g.converted;
+    if (g.deposit != null && g.deposit > 0) return g.deposit;
+    return null;
+  }
+
+  function judgeTenant(g, base) {
+    const amountMan = leaseAmountMan(g);
+    const missing = [];
+    if (!g.movedIn) missing.push('전입일');
+    if (amountMan == null) missing.push('보증금');
+    if (!base) missing.push('말소기준권리');
+    if (missing.length) {
+      let reason;
+      if (missing.length === 1 && missing[0] === '전입일') {
+        reason = '전입일이 없어 대항력을 판단할 수 없어요.';
+      } else if (missing.length === 1 && missing[0] === '보증금') {
+        reason = '보증금이 표시되지 않아 판단을 보류해요.';
+        if (g.movedIn && base && g.movedIn < base.date) {
+          reason += ' 전입일이 말소기준권리보다 앞서 대항력이 있을 수 있으니 원문에서 보증금을 확인하세요.';
+        }
+      } else if (missing.length === 1 && missing[0] === '말소기준권리') {
+        reason = '말소기준권리(근저당·압류 등)가 확인되지 않아 판단을 보류해요.';
+      } else {
+        reason = `${missing.join('·')} 정보가 없어 판단을 보류해요.`;
+      }
+      return { status: 'hold', amountMan, missing, reason };
+    }
+    if (g.movedIn < base.date) {
+      return {
+        status: 'has', amountMan, missing: [],
+        reason: `전입일 ${g.movedIn}이 말소기준권리(${base.kind} ${base.date})보다 앞서 대항력이 생겨요.`
+      };
+    }
+    return {
+      status: 'none', amountMan, missing: [],
+      reason: `전입일 ${g.movedIn}이 말소기준권리(${base.kind} ${base.date}) 이후라 대항력이 생기기 전에 소멸할 것으로 예상돼요.`
+    };
+  }
+
+  function analyzeDaehang(item) {
+    const rights = item.rightsList || [];
+    const base = findBaseRight(rights);
+    // 말소기준권리보다 먼저 설정된 전세권은 소멸되지 않고 남을 수 있어 참고용으로 별도 표시한다.
+    const seniorJeonse = [];
+    for (const r of rights) {
+      if (!r || !String(r.kind || '').includes('전세권')) continue;
+      const d = String(r.date || '');
+      if (!ISO_DATE_RE.test(d)) continue;
+      if (!base || d < base.date) seniorJeonse.push(r);
+    }
+    const tenants = groupLeases(item.leases || []).map(g => Object.assign({}, g, judgeTenant(g, base)));
+    let assumeCount = 0;
+    let estimatedAssumeDeposit = 0;
+    let noneCount = 0;
+    let holdCount = 0;
+    for (const t of tenants) {
+      if (t.status === 'has') {
+        assumeCount += 1;
+        estimatedAssumeDeposit += t.amountMan || 0;
+      } else if (t.status === 'none') {
+        noneCount += 1;
+      } else {
+        holdCount += 1;
+      }
+    }
+    const status = !tenants.length ? 'noLease' : (assumeCount > 0 ? 'has' : (noneCount > 0 ? 'none' : 'hold'));
+    return { base, seniorJeonse, tenants, assumeCount, noneCount, holdCount, estimatedAssumeDeposit, status };
+  }
+
+  const DAEHANG_LEGAL_NOTE = '참고용 자동 분석입니다. 전입세대열람·배당요구 여부·소액임차인 최우선변제·실제 인수액은 반드시 원문 공고문과 매각물건명세서에서 확인하세요.';
+
+  function daehangBadgeHtml(status) {
+    if (status === 'has') return '<span class="tag red">대항력 있음 (인수 주의)</span>';
+    if (status === 'none') return '<span class="tag green">대항력 없음 (소멸 예상)</span>';
+    return '<span class="tag amber">판단 보류</span>';
+  }
+
   function calcMetrics(item) {
     if (item.minBid == null || item.appraisal == null) return null;
     // 시세 미확인(실거래 미연동·매칭 실패)이면 감정가를 대체 기준으로 쓰고 화면에 그렇게 표시한다.
@@ -2087,9 +2351,16 @@
     const budget = Number(inpBudget.value) || 3000;
     const taxMode = selTax.value;
     const estBidRatio = Number(item.estBidRatio) > 0 ? Number(item.estBidRatio) : 0.92;
-    const assumed = Number(item.assumed) || 0;
+    const manualAssumed = Number(item.assumed) || 0;
     const repair = Number(item.repair) || 0;
     const eviction = Number(item.eviction) || 0;
+    // 대항력 보증금 충당금: 대항력 있음 임차인 보증금 합계를 인수보증금으로 보수적으로 반영한다.
+    // (데이터에 수동 인수보증금이 이미 있으면 그 값을 우선한다.)
+    const daehang = item.daehang || analyzeDaehang(item);
+    const daehangEstimate = daehang.estimatedAssumeDeposit || 0;
+    const daehangApplied = daehangAssumeOn && manualAssumed <= 0 && daehangEstimate > 0;
+    const assumedMode = manualAssumed > 0 ? 'manual' : (daehangEstimate > 0 ? (daehangAssumeOn ? 'auto' : 'auto-off') : 'none');
+    const assumed = manualAssumed > 0 ? manualAssumed : (daehangApplied ? daehangEstimate : 0);
 
     const estBid = Math.round(item.minBid / estBidRatio * 0.99);
     const smartEstBid = Math.min(Math.round(marketVal * estBidRatio), Math.round(item.appraisal * 0.95));
@@ -2176,7 +2447,9 @@
       discountPct, score, grade, distKm, distRefLabel: ref.label, distIsUser: !!ref.isUser,
       marketVal, marketIsAppraisal, profitKnown: item.market != null, overFail, ultraLow, bidToAppraisal,
       ltvPct: Number(rngLtv.value), taxMode, taxRate, acqTaxRate, estBidRatio, estBid, smartEstBid,
-      assumed, repair, eviction,
+      assumed, manualAssumed, daehang, daehangEstimate, daehangAssumed: assumedMode === 'auto' ? daehangEstimate : 0,
+      assumedMode, daehangOn: daehangAssumeOn,
+      repair, eviction,
       comps, contrib, weights, styleKey: currentStyle, styleLabel: styleDef.label,
       parts: comps
     };
@@ -2502,26 +2775,64 @@
     const rights = item.rightsList || [];
     const occ = item.occupancy || [];
     if (!leases.length && !rights.length && !occ.length) return '';
-    const leaseHtml = leases.map(l => {
+    const dh = item.daehang || analyzeDaehang(item);
+    const base = dh.base;
+
+    const baseTxt = base
+      ? `${esc(base.kind)} ${esc(base.date)}${base.amount != null ? ` · ${esc(fmtMan(base.amount))}원` : ''}${base.holder ? ` · ${esc(base.holder)}` : ''}`
+      : '<span class="tag amber">확인 불가</span>';
+
+    let summaryBadges = '';
+    if (dh.tenants.length) {
+      const bits = [];
+      if (dh.assumeCount > 0) {
+        bits.push(`<span class="tag red">대항력 있음 ${dh.assumeCount}명</span>${dh.estimatedAssumeDeposit > 0 ? `<span class="dh-est">인수보증금 ${esc(fmtWon(dh.estimatedAssumeDeposit))}</span>` : ''}`);
+      }
+      if (dh.noneCount > 0) bits.push(`<span class="tag green">대항력 없음 ${dh.noneCount}명</span>`);
+      if (dh.holdCount > 0) bits.push(`<span class="tag amber">판단 보류 ${dh.holdCount}명</span>`);
+      summaryBadges = bits.join('');
+    } else {
+      summaryBadges = '<span class="tag amber">판단 보류</span><span>임대차 기록 없음</span>';
+    }
+
+    const tenantHtml = dh.tenants.map(t => {
       const facts = [];
-      if (l.deposit != null) facts.push(`보증금 ${fmtMan(l.deposit)}원`);
-      if (l.monthly != null) facts.push(`월세 ${fmtMan(l.monthly)}원`);
-      if (l.converted != null) facts.push(`환산보증금 ${fmtMan(l.converted)}원`);
-      if (l.confirmed) facts.push(`확정일 ${l.confirmed}`);
-      if (l.movedIn) facts.push(`전입일 ${l.movedIn}`);
+      if (t.deposit != null) facts.push(`보증금 ${fmtMan(t.deposit)}원`);
+      if (t.monthly != null) facts.push(`월세 ${fmtMan(t.monthly)}원`);
+      if (t.converted != null) facts.push(`환산보증금 ${fmtMan(t.converted)}원`);
+      if (t.confirmed) facts.push(`확정일 ${t.confirmed}`);
+      if (t.movedIn) facts.push(`전입일 ${t.movedIn}`);
+      const kindTags = t.kinds.map(k => `<span class="tag blue">${esc(k)}</span>`).join('');
+      const notes = [`<div class="rec-note">${esc(t.reason)}</div>`];
+      if (t.status === 'has') {
+        notes.push(t.confirmed
+          ? '<div class="rec-note">확정일이 있어 배당 가능성 있으나 실제 배당여부·순위는 공고문 확인</div>'
+          : '<div class="rec-note">확정일 미확인 — 배당 순위는 공고문 확인</div>');
+        if (t.amountMan != null) notes.push(`<div class="rec-note warn">보수적 인수보증금 반영 대상: ${esc(fmtWon(t.amountMan))}</div>`);
+      }
       return `
         <div class="rec">
-          <div class="rec-head">${l.kind ? `<span class="tag blue">${esc(l.kind)}</span>` : ''}<strong>${esc(l.name || '성명 미상')}</strong></div>
+          <div class="rec-head">${kindTags}<strong>${esc(t.name || '성명 미상')}</strong>${daehangBadgeHtml(t.status)}</div>
           <div class="rec-facts">${esc(facts.join(' · ') || '금액·일자 미표시')}</div>
+          ${notes.join('')}
         </div>`;
     }).join('');
+
+    const jeonseHtml = dh.seniorJeonse.length ? `
+      <div class="dh-legal">
+        ${dh.seniorJeonse.map(r => `전세권 ${esc(r.date || '일자 미상')}${r.amount != null ? ` · ${esc(fmtMan(r.amount))}원` : ''}${r.holder ? ` · ${esc(r.holder)}` : ''}`).join('<br>')}
+        ${base ? ' — 말소기준권리보다 앞서 있어 낙찰 후에도 소멸되지 않을 수 있어요. 인수 여부를 원문 공고문에서 꼭 확인하세요.' : ' — 말소기준권리 후보가 확인되지 않아 소멸 여부를 단정할 수 없어요. 원문 공고문에서 확인하세요.'}
+      </div>` : '';
+
     const rightHtml = rights.map(r => {
       const facts = [];
       if (r.date) facts.push(r.date);
       if (r.amount != null) facts.push(`설정금액 ${fmtMan(r.amount)}원`);
+      const isBase = !!base && r.kind === base.kind && r.date === base.date
+        && (r.holder || '') === base.holder && (r.amount == null ? null : r.amount) === base.amount;
       return `
         <div class="rec">
-          <div class="rec-head">${r.kind ? `<span class="tag">${esc(r.kind)}</span>` : ''}<strong>${esc(r.holder || '권리자 미상')}</strong></div>
+          <div class="rec-head">${r.kind ? `<span class="tag">${esc(r.kind)}</span>` : ''}<strong>${esc(r.holder || '권리자 미상')}</strong>${isBase ? '<span class="tag blue">말소기준권리 후보</span>' : ''}</div>
           <div class="rec-facts">${esc(facts.join(' · ') || '일자·금액 미표시')}</div>
         </div>`;
     }).join('');
@@ -2529,10 +2840,15 @@
     return `
       <div class="subcard">
         <h3>권리·임대차·점유</h3>
-        ${leases.length ? `
+        <div class="dh-summary">
+          <div class="dh-row"><span class="dh-k">말소기준권리 후보</span><span class="dh-v">${baseTxt}</span></div>
+          <div class="dh-row"><span class="dh-k">대항력 자동 분석</span><span class="dh-v">${summaryBadges}</span></div>
+        </div>
+        ${jeonseHtml}
+        ${dh.tenants.length ? `
         <div class="info-block">
-          <div class="info-sub">임대차 현황 <span class="count">${leases.length}건</span></div>
-          <div class="rec-list">${leaseHtml}</div>
+          <div class="info-sub">임대차 현황 <span class="count">${dh.tenants.length}명</span></div>
+          <div class="rec-list">${tenantHtml}</div>
         </div>` : ''}
         ${rights.length ? `
         <div class="info-block">
@@ -2544,7 +2860,18 @@
           <div class="info-sub">점유관계</div>
           <div class="kv-inline">${occHtml}</div>
         </div>` : ''}
-        <p class="sheet-note" style="margin-top:10px">대항력·인수보증금 여부는 원문 공고문과 함께 확인하세요.</p>
+        ${dh.tenants.length ? `
+        <label class="toggle-row dh-toggle" for="chkDaehangDetail">
+          <div>
+            <div class="t-label">대항력 보증금 충당금 자동 반영</div>
+            <div class="t-desc">${daehangAssumeOn ? '지금 시뮬레이션에 반영 중 — 대항력 있음 임차인 보증금을 인수보증금으로 계산해요.' : '지금 꺼져 있음 — 대항력 있음 보증금을 계산에서 빼요.'}</div>
+          </div>
+          <span class="switch">
+            <input id="chkDaehangDetail" type="checkbox" ${daehangAssumeOn ? 'checked' : ''}>
+            <span></span>
+          </span>
+        </label>` : ''}
+        <p class="dh-legal">${DAEHANG_LEGAL_NOTE}</p>
       </div>`;
   }
 
@@ -2659,6 +2986,8 @@
         ? `<span class="tag amber">예산 초과</span>` : '';
       const overFailTag = m.overFail
         ? `<span class="tag red">과유찰 주의</span>` : '';
+      const daehangTag = m.daehang && m.daehang.assumeCount > 0
+        ? `<span class="tag red">대항력 인수 ${esc(fmtMan(m.daehang.estimatedAssumeDeposit))}원</span>` : '';
       const favTag = isFav(item.id) ? `<span class="tag blue">관심</span>` : '';
       const ddayTag = item.dday == null
         ? `<span class="tag">기일 미정</span>`
@@ -2687,6 +3016,7 @@
             </div>
             <div class="item-main">
               <div class="item-tags">
+                ${daehangTag}
                 ${overFailTag}
                 ${ddayTag}
                 <span class="tag">유찰 ${esc(item.fails == null ? 0 : item.fails)}회</span>
@@ -2722,7 +3052,23 @@
     attachThumbFallback(listEl);
   }
 
-  function openDetail(id) {
+  // 상세 모달 시뮬레이션 카드 — 인수보증금(대항력 충당금) 행
+  function buildSimCardAssumeHtml(m) {
+    if (m.assumedMode === 'manual') {
+      return `<div class="kv-row"><span class="k">인수보증금 (입력값)</span><span class="v">+${fmtWon(m.manualAssumed)}</span></div>`;
+    }
+    if (m.assumedMode === 'auto') {
+      return `<div class="kv-row"><span class="k">인수보증금 (대항력 있음 ${m.daehang.assumeCount}명)</span><span class="v" style="color:var(--red)">+${fmtWon(m.daehangAssumed)}</span></div>
+        <div class="sim-inline-note">대항력 있음 임차인 ${m.daehang.assumeCount}명 보증금 전액 보수적 반영 — 배당 시 감소 가능</div>`;
+    }
+    if (m.assumedMode === 'auto-off') {
+      return `<div class="kv-row"><span class="k">인수보증금</span><span class="v" style="color:var(--amber)">0만원 (자동 반영 꺼짐)</span></div>
+        <div class="sim-inline-note off">대항력 있음 임차인 ${m.daehang.assumeCount}명 보증금 ${fmtWon(m.daehangEstimate)} 제외 · <span class="sim-chip warn">자동 반영 꺼짐</span></div>`;
+    }
+    return '';
+  }
+
+  function openDetail(id, opts) {
     const item = ITEMS.find(x => x.id === id);
     if (!item) return;
     const m = calcMetrics(item);
@@ -2730,6 +3076,7 @@
     const fav = isFav(id);
 
     if (!backdrop.classList.contains('open')) lastFocused = document.activeElement;
+    detailItemId = id;
     sheetTitle.textContent = item.title;
     const ddayTxt = item.dday == null ? '기일 미정' : `D-${item.dday}`;
     sheetMeta.textContent = `${item.court} · ${item.caseNo} · ${ddayTxt} (유찰 ${item.fails == null ? 0 : item.fails}회)`;
@@ -2790,7 +3137,8 @@
         </div>
         <div class="kv-row"><span class="k">예상 낙찰가</span><span class="v">${fmtMan(m.bidPrice)}원</span></div>
         <div class="kv-row"><span class="k">예상 대출금</span><span class="v">-${fmtMan(m.loan)}원</span></div>
-        <div class="kv-row"><span class="k">취득세·인수금·수리·명도</span><span class="v">+${fmtMan(m.acqTax + (Number(item.assumed) || 0) + (Number(item.repair) || 0) + (Number(item.eviction) || 0))}원</span></div>
+        <div class="kv-row"><span class="k">취득세·인수금·수리·명도</span><span class="v">+${fmtMan(m.acqTax + m.assumed + m.repair + m.eviction)}원</span></div>
+        ${buildSimCardAssumeHtml(m)}
         <div class="kv-row total"><span class="k">필요 실투자금</span><span class="v">${fmtMan(m.cashNeeded)}원</span></div>
         <div class="kv-row"><span class="k">${marketRowLabel}</span><span class="v">${fmtMan(m.marketVal)}원</span></div>
         <div class="kv-row"><span class="k">예상 양도세 (선택 기준)</span>${m.profitKnown ? `<span class="v">-${fmtMan(m.capGainsTax)}원</span>` : `<span class="v" style="color:var(--quiet)">확인 불가</span>`}</div>
@@ -2830,6 +3178,11 @@
     setupGallery(sheetBody, item);
     attachThumbFallback(sheetBody);
 
+    const chkDetail = sheetBody.querySelector('#chkDaehangDetail');
+    if (chkDetail) {
+      chkDetail.addEventListener('change', () => setDaehangAssume(chkDetail.checked, { focus: 'detail' }));
+    }
+
     const simCard = sheetBody.querySelector('.sim-card');
     if (simCard) {
       simCard.addEventListener('click', () => openSimBreakdown(item));
@@ -2848,10 +3201,12 @@
       render();
     });
 
-    backdrop.classList.add('open');
-    backdrop.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('modal-open');
-    btnClose.focus();
+    if (!opts || !opts.refresh) {
+      backdrop.classList.add('open');
+      backdrop.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+      btnClose.focus();
+    }
   }
 
   function closeDetail() {
@@ -2862,6 +3217,7 @@
     backdrop.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
     galleryNav = null;
+    detailItemId = null;
     if (lastFocused && typeof lastFocused.focus === 'function') {
       try { lastFocused.focus(); } catch (_e) { /* ignore */ }
     }
@@ -2892,13 +3248,54 @@
     const acqRateBasis = item.type === '오피스텔' ? '오피스텔 기준' : '아파트·빌라 기준';
     const costSum = m.acqTax + m.assumed + m.repair + m.eviction;
 
+    // 대항력 있음 임차인 보증금 충당금 — 자동 반영 ON/OFF에 따라 문구·금액을 구분한다.
+    const daehangTenants = (m.daehang && m.daehang.tenants) || [];
+    const hasTenants = daehangTenants.length > 0;
+    const assumeWhoTxt = daehangTenants.filter(t => t.status === 'has')
+      .map(t => `${t.name || '성명 미상'} ${won(t.amountMan || 0)}${t.confirmed ? ` · 확정일 ${t.confirmed}` : ''}`)
+      .join(' / ');
+    const dhChip = m.daehangEstimate > 0
+      ? (m.assumedMode === 'auto'
+          ? `<span class="sim-chip key">대항력 충당금 ${esc(won(m.daehangAssumed))} 반영</span>`
+          : (m.assumedMode === 'auto-off' ? '<span class="sim-chip warn">대항력 충당금 자동 반영 꺼짐</span>' : ''))
+      : '';
+
     const chips = `
       <div class="sim-chips">
         <span class="sim-chip key">LTV ${esc(m.ltvPct)}%</span>
         <span class="sim-chip">보유·매도 가정: ${esc(taxOptText)}</span>
         <span class="sim-chip">기준가: 최저입찰가 · ${m.profitKnown ? '실거래 시세' : '감정가(시세 미확인)'}</span>
+        ${dhChip}
       </div>
     `;
+
+    const daehangToggle = hasTenants ? `
+      <label class="toggle-row sim-toggle" for="chkDaehangSim">
+        <div>
+          <div class="t-label">대항력 보증금 충당금 자동 반영</div>
+          <div class="t-desc">${m.daehangOn ? '지금 반영 중 — 대항력 있음 임차인 보증금을 인수보증금으로 잡아 실투자금·수익을 보수적으로 계산해요.' : '지금 꺼져 있음 — 대항력 있음 보증금을 계산에서 빼요.'}</div>
+        </div>
+        <span class="switch"><input id="chkDaehangSim" type="checkbox" ${m.daehangOn ? 'checked' : ''}><span></span></span>
+      </label>` : '';
+
+    let assumedLine;
+    if (m.assumedMode === 'manual') {
+      assumedLine = `
+          <div class="sim-row"><span class="k">인수보증금 (입력값)</span><span class="v">${plus(m.assumed)}</span></div>
+          <div class="sim-calc">데이터에 입력된 인수보증금 가정액이에요.</div>`;
+    } else if (m.assumedMode === 'auto') {
+      assumedLine = `
+          <div class="sim-row"><span class="k">인수보증금</span><span class="v">${plus(m.assumed)}</span></div>
+          <div class="sim-calc">대항력 있음 임차인 ${m.daehang.assumeCount}명 보증금 전액 보수적 반영 — 배당 시 감소 가능${assumeWhoTxt ? `<br>${esc(assumeWhoTxt)}` : ''}</div>`;
+    } else if (m.assumedMode === 'auto-off') {
+      assumedLine = `
+          <div class="sim-row"><span class="k">인수보증금</span><span class="v">0만원 (자동 반영 꺼짐)</span></div>
+          <div class="sim-calc">대항력 있음 임차인 ${m.daehang.assumeCount}명 보증금 ${won(m.daehangEstimate)}${assumeWhoTxt ? ` (${esc(assumeWhoTxt)})` : ''}은 있지만 자동 반영이 꺼져 있어 계산에서 제외했어요.</div>`;
+    } else {
+      assumedLine = `
+          <div class="sim-row"><span class="k">인수보증금</span><span class="v">${plus(0)}</span></div>
+          <div class="sim-calc">${hasTenants ? '자동 분석에서 대항력 있음으로 판정된 임차인이 없어 인수보증금이 없어요.' : '인수할 보증금이 없는 것으로 가정했어요.'}</div>`;
+    }
 
     const step1 = `
       <section class="sim-step">
@@ -2921,8 +3318,7 @@
           <div class="sim-calc">예상 낙찰가 ${won(m.bidPrice)} × ${acqRateTxt} (${acqRateBasis}) = ${won(m.acqTax)}</div>
         </div>
         <div class="sim-line">
-          <div class="sim-row"><span class="k">인수보증금</span><span class="v">${plus(m.assumed)}</span></div>
-          <div class="sim-calc">${m.assumed > 0 ? '권리분석 결과에 따라 떠안을 수 있는 보증금 인수 가정액이에요.' : '인수할 보증금이 없는 것으로 가정했어요.'}</div>
+          ${assumedLine}
         </div>
         <div class="sim-line">
           <div class="sim-row"><span class="k">수리·보수비</span><span class="v">${plus(m.repair)}</span></div>
@@ -2963,7 +3359,7 @@
           </div>
           <div class="sim-line">
             <div class="sim-row"><span class="k">필요경비 (취득세·인수·수리·명도)</span><span class="v">${minus(costSum)}</span></div>
-            <div class="sim-calc">취득세 ${won(m.acqTax)} + 인수보증금 ${won(m.assumed)} + 수리·보수 ${won(m.repair)} + 명도·이사 ${won(m.eviction)} = ${won(costSum)}</div>
+            <div class="sim-calc">취득세 ${won(m.acqTax)} + 인수보증금 ${won(m.assumed)}${m.assumedMode === 'auto' ? ` (대항력 있음 ${m.daehang.assumeCount}명 보수적 반영)` : ''} + 수리·보수 ${won(m.repair)} + 명도·이사 ${won(m.eviction)} = ${won(costSum)}</div>
           </div>
           <div class="sim-line">
             <div class="sim-row total"><span class="k">세전 양도차익</span><span class="v">${won(m.grossGain)}</span></div>
@@ -3040,11 +3436,18 @@
 
     return `
       ${chips}
+      ${daehangToggle}
       ${step1}
       ${step2}
       ${step3}
+      <p class="sim-disclaimer legal">${DAEHANG_LEGAL_NOTE}</p>
       <p class="sim-disclaimer">실제 대출 한도·취득세(다주택/조정지역)·양도세(비과세/중과)·명도비는 개인 조건과 권리관계에 따라 달라질 수 있습니다.</p>
     `;
+  }
+
+  function bindSimBodyControls(item) {
+    const cb = simBody.querySelector('#chkDaehangSim');
+    if (cb) cb.addEventListener('change', () => setDaehangAssume(cb.checked, { focus: 'sim' }));
   }
 
   function openSimBreakdown(item) {
@@ -3052,9 +3455,11 @@
     const m = calcMetrics(item);
     if (!m) return;
     simLastFocused = document.activeElement;
+    simItemId = item.id;
     simTitle.textContent = '자금 시뮬레이션 산출 근거';
     simMeta.textContent = item.title;
     simBody.innerHTML = buildSimBreakdownHtml(item, m);
+    bindSimBodyControls(item);
     simBody.scrollTop = 0;
     const simSheet = document.getElementById('simSheet');
     if (simSheet) simSheet.scrollTop = 0;
@@ -3067,10 +3472,62 @@
     if (!simBackdrop.classList.contains('open')) return;
     simBackdrop.classList.remove('open');
     simBackdrop.setAttribute('aria-hidden', 'true');
+    simItemId = null;
     if (simLastFocused && simLastFocused.isConnected && typeof simLastFocused.focus === 'function') {
       try { simLastFocused.focus(); } catch (_e) { /* ignore */ }
     }
     simLastFocused = null;
+  }
+
+  // 대항력 보증금 충당금 자동 반영 토글 — 사이드바·상세 모달·산출 근거 팝업의 스위치를 한 상태로 동기화한다.
+  function syncDaehangControls() {
+    if (chkDaehang) chkDaehang.checked = daehangAssumeOn;
+  }
+
+  function refreshOpenDetail(opts) {
+    if (!backdrop.classList.contains('open') || !detailItemId) return;
+    const sheet = document.getElementById('sheet');
+    const keep = sheet ? sheet.scrollTop : 0;
+    openDetail(detailItemId, { refresh: true });
+    if (sheet) sheet.scrollTop = keep;
+    if (opts && opts.focusSelector && sheet) {
+      const el = sheet.querySelector(opts.focusSelector);
+      if (el && typeof el.focus === 'function') { try { el.focus(); } catch (_e) { /* ignore */ } }
+    }
+  }
+
+  function refreshSimIfOpen(opts) {
+    if (!simBackdrop.classList.contains('open') || !simItemId) return;
+    const item = ITEMS.find(x => x.id === simItemId);
+    if (!item) return;
+    const m = calcMetrics(item);
+    if (!m) return;
+    const simSheet = document.getElementById('simSheet');
+    const keep = simSheet ? simSheet.scrollTop : 0;
+    simBody.innerHTML = buildSimBreakdownHtml(item, m);
+    bindSimBodyControls(item);
+    if (simSheet) simSheet.scrollTop = keep;
+    if (opts && opts.focusSelector) {
+      const el = simBody.querySelector(opts.focusSelector);
+      if (el && typeof el.focus === 'function') { try { el.focus(); } catch (_e) { /* ignore */ } }
+    }
+  }
+
+  function setDaehangAssume(on, opts) {
+    daehangAssumeOn = !!on;
+    store.set('daehang_assume', daehangAssumeOn ? 'true' : 'false');
+    syncDaehangControls();
+    render();
+    if (opts && opts.focus === 'sim') {
+      refreshOpenDetail({});
+      refreshSimIfOpen({ focusSelector: '#chkDaehangSim' });
+    } else if (opts && opts.focus === 'detail') {
+      refreshOpenDetail({ focusSelector: '#chkDaehangDetail' });
+      refreshSimIfOpen({});
+    } else {
+      refreshOpenDetail({});
+      refreshSimIfOpen({});
+    }
   }
 
   function syncBudgetChips() {
@@ -3156,8 +3613,8 @@
   }
 
   function toMan(v) {
-    const n = Number(v);
-    return (v != null && isFinite(n) && n > 0) ? Math.round(n) : null;
+    // 숫자(만원)뿐 아니라 "2억 5,000만원" 같은 한글 금액 문자열도 만원 숫자로 변환한다.
+    return parseManWon(v);
   }
   function cleanPhotos(arr) {
     if (!Array.isArray(arr)) return [];
@@ -3224,7 +3681,7 @@
   function normalizeItems(rawItems) {
     return rawItems.map((it, idx) => {
       const leases = cleanLeases(it.leases);
-      return {
+      const item = {
         id: String(it.id || `item-${idx}`),
         region: it.region || '경기도',
         court: it.court || '',
@@ -3262,6 +3719,8 @@
         useNote: cleanOptText(it.useNote),
         specialNote: cleanOptText(it.specialNote)
       };
+      item.daehang = analyzeDaehang(item);
+      return item;
     });
   }
 
@@ -3344,6 +3803,7 @@
   selVol.addEventListener('change', () => commit());
   chkSafe.addEventListener('change', () => commit());
   chkOverfail.addEventListener('change', () => commit());
+  chkDaehang.addEventListener('change', () => setDaehangAssume(chkDaehang.checked));
   selSort.addEventListener('change', () => commit());
 
   btnFavOnly.addEventListener('click', () => {
@@ -3547,6 +4007,9 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
+
+  // 대항력 보증금 충당금 자동 반영 토글을 저장된 상태로 맞춘다(기본 ON).
+  syncDaehangControls();
 
   // ── 시작 ─────────────────────────────────────────────
   async function start() {
