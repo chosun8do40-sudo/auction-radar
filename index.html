@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>경매 매력점수 레이더 — 공매·실거래 기반 물건 점수와 순수익 계산</title>
-<meta name="description" content="지역·반경·실투자금 조건으로 공매·경매 물건의 매력점수와 보수적 세후 순수익을 계산해 보여주는 웹사이트. 온비드 공매 + 국토부 아파트 실거래가 데이터 기반.">
+<meta name="description" content="지역·반경·실투자금 조건으로 공매·경매 물건의 매력점수와 예상 세후 순수익을 계산해 보여주는 서비스.">
 <meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1114" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23111214'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%234ADE80' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%234ADE80'/%3E%3C/svg%3E">
@@ -132,32 +132,13 @@
     font-size: 13px;
     color: var(--quiet);
   }
-
-  .notice {
-    background: var(--amber-bg);
-    color: var(--amber);
-    border-radius: var(--radius-part);
-    padding: 11px 14px;
-    font-size: 13px;
-    line-height: 1.5;
-    margin-bottom: 12px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+  .header .header-meta {
+    margin: 6px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--faint);
   }
-  .notice strong { font-weight: 700; }
-  .notice.live { background: var(--blue-bg); color: var(--blue); }
-  .notice .notice-text { flex: 1 1 320px; min-width: 0; }
-  .notice-links { display: flex; flex-wrap: wrap; gap: 10px; }
-  .notice a:not(.btn) {
-    color: inherit;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    white-space: nowrap;
-  }
+  .header .header-meta:empty { display: none; }
 
   .geo-notice {
     background: var(--fill);
@@ -824,48 +805,12 @@
     line-height: 1.5;
   }
 
-  .info-card {
-    margin-top: 16px;
-    background: var(--card);
-    border-radius: var(--radius-card);
-    padding: 18px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--quiet);
-  }
-  .info-card h2 {
-    margin: 0 0 8px;
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--text);
-  }
-  .info-card p { margin: 0 0 8px; }
-  .info-card p:last-of-type { margin-bottom: 0; }
-  .info-card strong { color: var(--text); font-weight: 700; }
-  .info-card .link-row {
-    margin-top: 12px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .info-card .link-row a {
-    color: var(--text);
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
   .footer-note {
     margin-top: 18px;
     font-size: 12px;
     color: var(--quiet);
     line-height: 1.5;
     text-align: center;
-  }
-  .footer-note a {
-    color: var(--text);
-    font-weight: 700;
-    text-underline-offset: 2px;
   }
 </style>
 </head>
@@ -875,22 +820,15 @@
   <header class="header">
     <div>
       <h1>경매 매력점수 레이더</h1>
-      <p class="sub">지역·반경·실투자금 조건으로 임박 물건의 매력점수와 보수적 순수익을 계산해요</p>
+      <p class="sub">지역·반경·실투자금 조건으로 임박 물건의 매력점수와 예상 순수익을 계산해요</p>
+      <p class="header-meta" id="dataMeta"></p>
     </div>
     <button class="btn" id="btnFavOnly" type="button" aria-pressed="false">관심 물건만</button>
   </header>
 
   <div class="geo-notice" id="geoNotice" hidden>
     <span class="geo-text" id="geoNoticeText"></span>
-    <button class="btn btn-small" id="btnGeoTop" type="button">내 위치로 다시 잡기</button>
-  </div>
-
-  <div class="notice" id="dataBanner" role="note">
-    <span class="notice-text" id="dataBannerText">데이터를 불러오는 중이에요…</span>
-    <span class="notice-links">
-      <a id="linkReadme" href="https://github.com/chosun8do40-sudo/auction-radar#실데이터-연동" target="_blank" rel="noopener">실데이터 연동 방법</a>
-      <a href="https://www.data.go.kr" target="_blank" rel="noopener">공공데이터포털</a>
-    </span>
+    <button class="btn btn-small" id="btnGeoTop" type="button">내 위치 찾기</button>
   </div>
 
   <div class="layout">
@@ -915,7 +853,7 @@
             </select>
           </div>
         </div>
-        <button class="btn btn-primary btn-block" id="btnGeo" type="button">내 위치로 다시 잡기</button>
+        <button class="btn btn-primary btn-block" id="btnGeo" type="button">내 위치 찾기</button>
         <p class="loc-status" id="locStatus" aria-live="polite">현재 위치를 확인하고 있어요…</p>
 
         <div class="divider-gap"></div>
@@ -951,7 +889,7 @@
             <span class="range-val" id="ltvVal">70%</span>
           </div>
           <input id="rngLtv" type="range" min="50" max="90" step="5" value="70">
-          <p class="loc-status" style="margin-top:0">기본값은 보수적(70%)으로 뒀어요. 실제 대출 한도는 금융사·지역 규제에 따라 달라요.</p>
+          <p class="loc-status" style="margin-top:0">실제 대출 한도는 금융사·지역 규제에 따라 달라집니다.</p>
         </div>
 
         <div class="divider-gap"></div>
@@ -1060,40 +998,8 @@
       </div>
 
       <p class="footer-note">
-        v2 배점(스타일별 100점): 거래량·환금성 / 가격·안전마진 / 데이터·권리 신뢰도 / 수익성·투자금 적합도 / 유찰·기일 리스크 (과유찰·미매칭·초저가는 보수 보정).<br>
-        유찰 6회 이상 또는 최저가/감정가 15% 미만인 물건은 <strong>과유찰 주의</strong> 배지로 표시해요.<br>
-        실제 입찰 전에는 원문 공고문·매각물건명세서·등기부등본을 반드시 직접 확인해야 해요.
+        예상 순수익과 점수는 참고용이며, 입찰 전 공고문과 등기부등본을 반드시 확인하세요.
       </p>
-
-      <section class="info-card" aria-labelledby="infoTitle">
-        <h2 id="infoTitle">데이터와 API 안내</h2>
-        <p>
-          <strong>온비드 공매 + 국토부 아파트 매매 실거래가(무료 공식 API 조합)</strong>를 연동해 실데이터로 동작해요.
-          공공데이터포털에서 인증키를 발급받아 GitHub Secrets에 <strong>ONBID_API_KEY</strong>, <strong>MOLIT_API_KEY</strong>로 등록하면
-          <code>scripts/fetch_public_data.py</code>가 온비드 공매 물건과 국토부 실거래가를 받아 <code>data/properties.json</code>을 자동으로 갱신해요.
-        </p>
-        <p>
-          <strong>주소→좌표 지오코딩</strong>: 온비드 목록 API가 주지 않는 좌표를 지번 주소 기준으로 <strong>OpenStreetMap Nominatim</strong>(무료·키 불필요)으로 부여해 <code>반경 10/20/30/50km</code> 필터가 동작해요.
-          지번이 건물·주소 단위로 잡히면 <strong>주소 기준</strong>, 읍면동·시군구 단위로 잡히면 <strong>읍면동 중심</strong>·<strong>시군구 중심</strong>으로 <code>coordBasis</code>에 남기고 상세 모달에 표시합니다(Geocoding © OpenStreetMap contributors, ODbL 1.0).
-        </p>
-        <p>
-          <strong>법원경매는 공식 무료 오픈 API가 없어요.</strong> 이 사이트의 무료 데이터는 한국자산관리공사 <strong>온비드 공매 물건</strong>과
-          <strong>국토교통부 아파트 실거래가</strong>(시세·거래량 추정)를 조합한 것이며, 법원 경매 사건 자체는 대법원 법원경매정보에서 직접 확인해야 해요.
-          유료 민간 경매 API는 이번 방향에서 제외했어요.
-        </p>
-        <p>
-          매력점수와 순수익은 입력한 가정(LTV·양도세율·예상 낙찰가율 등)에 기반한 참고치이며 투자 권유가 아니에요.
-          현재 화면의 데이터가 예시인지 실데이터인지는 위 배너로 표시돼요.
-        </p>
-        <div class="link-row">
-          <a href="https://github.com/chosun8do40-sudo/auction-radar" target="_blank" rel="noopener">GitHub 저장소</a>
-          <a href="https://github.com/chosun8do40-sudo/auction-radar#실데이터-연동" target="_blank" rel="noopener">실데이터 연동 절차 (README)</a>
-          <a href="https://github.com/chosun8do40-sudo/auction-radar/issues/new" target="_blank" rel="noopener">기준 수정 제안 (Issues)</a>
-          <a href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드 공매</a>
-          <a href="https://www.courtauction.go.kr" target="_blank" rel="noopener">대법원 법원경매정보</a>
-          <a href="https://www.data.go.kr" target="_blank" rel="noopener">공공데이터포털</a>
-        </div>
-      </section>
     </main>
   </div>
 </div>
@@ -1116,10 +1022,8 @@
 (() => {
   'use strict';
 
-  const REPO_URL = 'https://github.com/chosun8do40-sudo/auction-radar';
   const COURT_AUCTION_URL = 'https://www.courtauction.go.kr';
   const ONBID_URL = 'https://www.onbid.co.kr';
-  const DATA_PORTAL_URL = 'https://www.data.go.kr';
 
   // 17개 광역지자체 + 주요 시·군 앵커 좌표 (가장 가까운 앵커의 시·도를 현재 지역으로 판정)
   const PROVINCES = [
@@ -1156,19 +1060,19 @@
     balanced: {
       label: '밸런스형',
       short: '기본 균형',
-      desc: '밸런스형 — 거래량·환금성 25 / 가격·안전마진 25 / 데이터·권리 신뢰도 20 / 수익성·투자금 20 / 유찰·기일 리스크 10',
+      desc: '밸런스형 — 거래량·안전마진·권리·수익성·유찰 리스크를 고르게 반영해요.',
       weights: { volume: 25, margin: 25, trust: 20, profit: 20, risk: 10 }
     },
     safe: {
       label: '안정형',
       short: '실거래·아파트',
-      desc: '안정형 — 실거래·아파트 우선: 거래량·환금성 32 / 가격·안전마진 18 / 데이터·권리 신뢰도 28 / 수익성·투자금 12 / 유찰·기일 리스크 10',
+      desc: '안정형 — 실거래가 확인되는 아파트와 권리 신뢰도를 더 비중 있게 봐요.',
       weights: { volume: 32, margin: 18, trust: 28, profit: 12, risk: 10 }
     },
     aggressive: {
       label: '소액 단타형',
       short: '저가·수익률',
-      desc: '소액 단타형 — 저가·수익률 우선: 거래량·환금성 20 / 가격·안전마진 30 / 데이터·권리 신뢰도 12 / 수익성·투자금 28 / 유찰·기일 리스크 10',
+      desc: '소액 단타형 — 낮은 가격과 높은 수익률을 더 비중 있게 봐요.',
       weights: { volume: 20, margin: 30, trust: 12, profit: 28, risk: 10 }
     }
   };
@@ -1176,15 +1080,9 @@
   const STYLE_LABELS = {
     volume: '거래량·환금성',
     margin: '가격·안전마진',
-    trust: '데이터·권리 신뢰도',
+    trust: '권리 신뢰도',
     profit: '수익성·투자금 적합도',
     risk: '유찰·기일 리스크'
-  };
-  const COORD_BASIS_LABEL = {
-    address: '주소 기준',
-    dong: '읍면동 중심',
-    sigungu: '시군구 중심',
-    province: '시·도 대표 좌표'
   };
   const ANCHOR_LABELS = {
     '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천',
@@ -1256,8 +1154,7 @@
   const sheetMeta = document.getElementById('sheetMeta');
   const sheetBody = document.getElementById('sheetBody');
   const btnClose = document.getElementById('btnClose');
-  const dataBanner = document.getElementById('dataBanner');
-  const dataBannerText = document.getElementById('dataBannerText');
+  const dataMeta = document.getElementById('dataMeta');
 
   // Populate provinces
   REGION_NAMES.forEach(name => {
@@ -1269,7 +1166,6 @@
 
   let ITEMS = [];
   let META = { is_sample: true, updated_at: null, source_note: '' };
-  let dataOrigin = 'loading'; // fetch | fallback | inline
   let currentStyle = DEFAULT_STATE.style;
   let userCoord = null;
   let favOnly = false;
@@ -1413,7 +1309,7 @@
     const p = PROVINCES.find(x => x.name === selRegion.value);
     if (p) {
       const label = ANCHOR_LABELS[p.name] || p.name;
-      return { lat: p.anchors[0][0], lng: p.anchors[0][1], label: `${p.name} 기준점(${label})`, isUser: false };
+      return { lat: p.anchors[0][0], lng: p.anchors[0][1], label, isUser: false };
     }
     return { lat: 37.4138, lng: 127.5183, label: '기준점', unknown: true };
   }
@@ -1535,37 +1431,10 @@
 
   function isFav(id) { return store.get('fav_' + id, 'false') === 'true'; }
 
-  function renderDataBanner() {
-    const isSample = META.is_sample !== false;
-    const molitLinked = META.molit_linked !== false; // 필드 없으면(실거래 연동 실데이터) true 로 간주
-    dataBanner.classList.toggle('live', !isSample);
-    const stamp = META.updated_at ? String(META.updated_at).replace('T', ' ').slice(0, 16) : '';
-    let text = '';
-    if (isSample) {
-      text = `예시 데이터 ${ITEMS.length}건 — 공식 API 연동 전 구조 검증용 시뮬레이션 물건이에요. 실제 법원경매·온비드 공매 사건이 아니며, 무료 공식 API 조합(온비드 공매 + 국토부 아파트 실거래가) 연동 코드가 준비되어 있어요.`;
-    } else if (!molitLinked) {
-      text = `실시간 온비드 공매 연동 · 실거래가 API 연결 대기 — 온비드 공매 ${ITEMS.length}건${stamp ? ' · 기준 ' + stamp : ''}. 시세·거래량은 미연동이라 감정가 기준으로 대체 표시해요.`;
-    } else {
-      text = `실시간 공공데이터 연동 · 온비드 공매 + 국토부 아파트 실거래가 — ${ITEMS.length}건${stamp ? ' · 기준 ' + stamp : ''}. 시세·거래량이 매칭되지 않은 물건은 '시세 미확인(감정가 기준)'으로 표시해요.`;
-    }
-    if (!isSample) {
-      const geoCount = Number(META.geocoded_count || 0);
-      if (geoCount > 0) {
-        const b = META.geocoded_breakdown || {};
-        const basis = [];
-        if (b.address) basis.push(`주소 ${b.address}`);
-        if (b.dong) basis.push(`읍면동 ${b.dong}`);
-        if (b.sigungu) basis.push(`시군구 ${b.sigungu}`);
-        if (b.province) basis.push(`시·도 ${b.province}`);
-        text += ` 주소→좌표(지오코딩) ${geoCount}/${ITEMS.length}건 반영${basis.length ? ' (' + basis.join(' · ') + ')' : ''} — 반경 km 필터를 쓸 수 있어요.`;
-      } else {
-        text += ' 좌표(지오코딩) 미반영 — 반경 km 필터에서는 물건이 표시되지 않을 수 있어요.';
-      }
-    }
-    if (dataOrigin === 'fallback') {
-      text += ' (데이터 파일을 불러오지 못해 내장 예시 데이터로 표시 중)';
-    }
-    dataBannerText.textContent = text;
+  function renderDataMeta() {
+    if (!dataMeta) return;
+    const stamp = META.updated_at ? String(META.updated_at).replace('T', ' ').slice(0, 10) : '';
+    dataMeta.textContent = `총 ${ITEMS.length}건${stamp ? ' · ' + stamp + ' 기준' : ''}`;
   }
 
   function render() {
@@ -1643,7 +1512,7 @@
         : `<span class="tag">D-${esc(item.dday)}</span>`;
       const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
       const gradeCls = m.grade.toLowerCase();
-      const distTxt = m.distKm != null ? ` · ${m.distRefLabel}에서 ${m.distKm}km` : '';
+      const distTxt = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';
       const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
       const marketLabel = m.marketIsAppraisal ? '감정가 대비 갭' : '시세 할인율';
       const marketTag = m.marketIsAppraisal ? `<span class="tag amber">시세 미확인</span>` : '';
@@ -1694,7 +1563,6 @@
     const m = calcMetrics(item);
     if (!m) return;
     const fav = isFav(id);
-    const isSample = META.is_sample !== false;
 
     if (!backdrop.classList.contains('open')) lastFocused = document.activeElement;
     sheetTitle.textContent = item.title;
@@ -1712,9 +1580,8 @@
     const overFailHtml = m.overFail
       ? `<p class="overfail-warn">⚠ 과유찰 주의 — 유찰 ${esc(item.fails == null ? 0 : item.fails)}회${overFailPct != null ? ` · 최저가/감정가 ${overFailPct}%` : ''}. 초저가·과유찰 물건은 낙찰가율·하자·권리 리스크를 원문 공고문과 현황조사서로 반드시 확인하세요.</p>`
       : '';
-    const coordLabel = COORD_BASIS_LABEL[item.coordBasis] || '';
-    const coordLine = (coordLabel && item.lat != null && item.lng != null)
-      ? `<br><span style="color:var(--quiet)">좌표 기준: ${esc(coordLabel)} (${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})</span>`
+    const coordLine = item.addr
+      ? `<br><span style="color:var(--quiet)">위치: ${esc(item.addr)}</span>`
       : '';
 
     const checksHtml = CHECKLIST.map((txt, i) => {
@@ -1726,7 +1593,7 @@
     const yearTxt = item.year ? `준공 ${item.year}년` : '준공연도 미상';
     const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
     const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인 · 예상 매도가 대체)' : '최근 실거래 시세 (예상 매도가)';
-    const distLine = m.distKm != null ? ` · ${m.distRefLabel}에서 ${m.distKm}km` : '';
+    const distLine = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';
     const sourceLink = item.sourceUrl
       ? `<a class="btn" href="${escAttr(item.sourceUrl)}" target="_blank" rel="noopener">온비드 공고 원문 ↗</a>`
       : `<a class="btn" href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">법원경매정보에서 확인 ↗</a>`;
@@ -1756,7 +1623,7 @@
       </div>
 
       <div class="subcard">
-        <h3>권리·단지 메모${isSample ? ' (예시)' : ''}</h3>
+        <h3>권리·단지 메모</h3>
         ${overFailHtml}
         <div style="font-size:13px;line-height:1.5">${esc(item.note)}<br><span style="color:var(--quiet)">${esc(yearTxt)} · ${esc(unitsTxt)} · 월 거래량 ${esc(volTxt)}${esc(distLine)}</span>${coordLine}</div>
       </div>
@@ -1770,16 +1637,10 @@
         <button class="btn ${fav ? 'btn-primary' : ''}" id="btnSheetFav" type="button">${fav ? '관심 물건 해제' : '관심 물건 저장'}</button>
         ${sourceLink}
       </div>
-      <p class="sheet-note">${isSample
-        ? '이 물건은 화면 구조 검증용 예시 데이터예요. 실제 매물이 아닙니다.'
-        : (META.molit_linked === false
-            ? '실시간 온비드 공매 물건이에요. 국토부 실거래가 API 연결 전이라 시세·거래량은 미확인이며 감정가 기준으로 대체 표시했어요. 권리관계·점유·체납은 원문 공고문과 등기부등본으로 직접 확인하세요.'
-            : '온비드 공매 물건과 국토부 아파트 실거래가(시세·거래량 추정)를 조합한 데이터예요. 시세 미확인 물건은 감정가 기준으로 표시했어요. 권리관계·점유·체납은 원문 공고문과 등기부등본으로 직접 확인하세요.')}</p>
+      <p class="sheet-note">예상 순수익과 점수는 참고용이에요. 권리관계·점유·체납은 원문 공고문과 등기부등본으로 직접 확인하세요.</p>
       <div class="sheet-links">
         <a href="${COURT_AUCTION_URL}" target="_blank" rel="noopener">대법원 법원경매정보</a>
         <a href="${ONBID_URL}" target="_blank" rel="noopener">온비드 공매</a>
-        <a href="${DATA_PORTAL_URL}" target="_blank" rel="noopener">공공데이터포털</a>
-        <a href="${REPO_URL}" target="_blank" rel="noopener">GitHub 저장소</a>
       </div>
     `;
 
@@ -1831,23 +1692,28 @@
   }
 
   function handleGeoFail(err, initial) {
+    const code = err && err.code;
     let msg;
-    if (err && err.code === 1) msg = '위치 권한이 허용되지 않았어요.';
-    else if (err && err.code === 3) msg = '위치 확인 시간이 초과됐어요.';
-    else if (err && err.code === 2) msg = '현재 위치를 확인할 수 없어요.';
+    if (code === 1) msg = '위치 권한이 허용되지 않았어요.';
+    else if (code === 3) msg = '위치 확인 시간이 초과됐어요.';
+    else if (code === 2) msg = '현재 위치를 확인할 수 없어요.';
     else msg = '이 브라우저에서는 위치정보를 지원하지 않아요.';
 
     if (initial) {
       selRegion.value = '경기도';
       selRadius.value = 'province';
       userCoord = null;
-      locStatus.textContent = `기본값 적용: 경기도 · 해당 도 전체 (${msg})`;
-      showGeoNotice(`${msg} 기본값인 경기도 · 해당 도 전체로 표시하고 있어요.`);
+      locStatus.textContent = '';
+      showGeoNotice(code === 1
+        ? '위치 권한이 없어 경기도 전체를 보여드려요.'
+        : '현재 위치를 찾지 못해 경기도 전체를 보여드려요.');
       persist({ url: false });
       render();
     } else {
-      locStatus.textContent = `${msg} 브라우저 주소창의 사이트 설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요.`;
-      showGeoNotice(`${msg} 위치 권한을 허용한 뒤 다시 시도하거나, 지역을 직접 골라 주세요.`);
+      locStatus.textContent = msg;
+      showGeoNotice(code === 1
+        ? '위치 권한이 없어요. 브라우저 설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요.'
+        : `${msg} 지역을 직접 골라 주세요.`);
     }
   }
 
@@ -1863,14 +1729,13 @@
     navigator.geolocation.getCurrentPosition(
       pos => {
         geoBusy = false;
-        const { latitude, longitude, accuracy } = pos.coords;
+        const { latitude, longitude } = pos.coords;
         userCoord = { lat: latitude, lng: longitude };
         const p = nearestProvince(latitude, longitude);
         selRegion.value = p.name;
         selRadius.value = 'province';
         hideGeoNotice();
-        const accTxt = isFinite(accuracy) ? ` (오차 약 ±${Math.round(accuracy)}m)` : '';
-        locStatus.textContent = `현재 위치 기준: ${p.name} · 해당 도 전체${accTxt}`;
+        locStatus.textContent = `현재 위치 기준 · ${p.name}`;
         persist({ url: !initial });
         render();
       },
@@ -1883,6 +1748,13 @@
   }
 
   // ── 데이터 ───────────────────────────────────────────
+  function cleanNote(txt) {
+    return String(txt || '')
+      .replace(/국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인\(감정가 기준으로 대체 표시\)/g, '시세·거래량 미확인(감정가 기준)')
+      .replace(/국토부 실거래 단지명 매칭 없음\(시세·거래량 미산출 → 감정가 기준으로 대체 표시\)/g, '시세·거래량 미확인(감정가 기준)')
+      .replace(/시세는 국토부 아파트 실거래\(단지명 매칭, 최근 3개월 중위 ㎡당가 × 건물면적 ([0-9.]+)㎡\) 추정/g, '최근 3개월 실거래 기준 시세 추정 ($1㎡)');
+  }
+
   function normalizeItems(rawItems) {
     return rawItems.map((it, idx) => ({
       id: String(it.id || `item-${idx}`),
@@ -1907,7 +1779,7 @@
       assumed: it.assumed == null ? 0 : Number(it.assumed),
       repair: it.repair == null ? 0 : Number(it.repair),
       eviction: it.eviction == null ? 0 : Number(it.eviction),
-      note: it.note || '',
+      note: cleanNote(it.note),
       year: it.year == null ? null : Number(it.year),
       units: it.units == null ? null : Number(it.units),
       sourceUrl: it.sourceUrl || null
@@ -1920,13 +1792,11 @@
       const res = await fetch('data/properties.json', { cache: 'no-store' });
       if (res.ok) {
         payload = await res.json();
-        dataOrigin = 'fetch';
       }
     } catch (_e) { /* 아래 폴백 */ }
 
     if (!payload || !Array.isArray(payload.items)) {
       payload = FALLBACK_DATA;
-      dataOrigin = 'fallback';
     }
     if (!payload || !Array.isArray(payload.items)) {
       ITEMS = [];
@@ -1951,8 +1821,7 @@
     }
     userCoord = null;
     hideGeoNotice();
-    const rTxt = selRadius.options[selRadius.selectedIndex].text;
-    locStatus.textContent = `선택: ${selRegion.value} · ${rTxt}`;
+    locStatus.textContent = '';
     commit();
   });
 
@@ -2033,7 +1902,7 @@
     const urlState = readUrlState();
     if (urlState) {
       applyState(Object.assign({}, DEFAULT_STATE, urlState));
-      locStatus.textContent = '링크에 담긴 조건을 불러왔어요. 버튼을 누르면 현재 위치로 다시 잡아요.';
+      locStatus.textContent = '';
       hideGeoNotice();
       persist({ url: false });
     } else {
@@ -2042,7 +1911,7 @@
     }
 
     await loadData();
-    renderDataBanner();
+    renderDataMeta();
     render();
 
     if (!urlState) locate({ initial: true });
