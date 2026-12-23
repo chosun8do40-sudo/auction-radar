@@ -1060,6 +1060,171 @@
     line-height: 1.5;
     text-align: center;
   }
+
+  /* 자금 시뮬레이션 — 클릭 가능한 카드 */
+  .sim-card {
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
+  }
+  .sim-card:hover { background: var(--fill-strong); }
+  .sim-card:active { transform: scale(.992); }
+  .sim-card:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+  .sim-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sim-card-head h3 { margin: 0; min-width: 0; }
+  .sim-cue {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--blue-bg);
+    color: var(--blue);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sim-card-hint {
+    margin: 8px 0 0;
+    font-size: 11.5px;
+    color: var(--quiet);
+    line-height: 1.45;
+  }
+
+  /* 자금 시뮬레이션 산출 근거 팝업 */
+  .sim-backdrop { z-index: 60; background: rgb(0 0 0 / .56); }
+  .sim-sheet {
+    max-width: 620px;
+    max-height: 92vh;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sim-sheet .sheet-head { margin-bottom: 10px; }
+  .sim-sheet .sheet-head h2 { font-size: 19px; }
+  .sim-sheet .sheet-head .meta { line-height: 1.4; }
+  .sim-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
+  }
+  .sim-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .sim-chip.key { background: var(--blue-bg); color: var(--blue); }
+  .sim-step {
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .sim-step-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .sim-step-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--key);
+    color: var(--on-key);
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .sim-step-sub {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.45;
+  }
+  .sim-line { padding: 5px 0; }
+  .sim-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .sim-row .k { color: var(--quiet); font-weight: 600; min-width: 0; }
+  .sim-row .v {
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .sim-row .v.pos { color: var(--green); }
+  .sim-row .v.neg { color: var(--red); }
+  .sim-row .v.muted { color: var(--quiet); font-weight: 600; }
+  .sim-calc {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--quiet);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .sim-row.total {
+    margin-top: 4px;
+    padding-top: 9px;
+    border-top: 1px solid var(--fill-strong);
+    font-size: 15px;
+  }
+  .sim-row.total .k { color: var(--text); font-weight: 700; }
+  .sim-row.total .v { font-weight: 800; }
+  .sim-unknown {
+    margin: 2px 0 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--amber-bg);
+    color: var(--amber);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .sim-unknown strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .sim-disclaimer {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--fill);
+    font-size: 11.5px;
+    color: var(--quiet);
+    line-height: 1.5;
+  }
+  @media (max-width: 480px) {
+    .sim-sheet {
+      padding: 16px 14px calc(20px + env(safe-area-inset-bottom));
+      border-radius: 20px;
+    }
+    .sim-sheet .sheet-head h2 { font-size: 17px; }
+    .sim-step { padding: 12px; }
+    .sim-row { font-size: 12.5px; gap: 8px; }
+    .sim-row.total { font-size: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -1284,6 +1449,20 @@
   </div>
 </div>
 
+<!-- 자금 시뮬레이션 산출 근거 팝업 -->
+<div class="backdrop sim-backdrop" id="simBackdrop" role="dialog" aria-modal="true" aria-labelledby="simTitle" aria-hidden="true">
+  <div class="sheet sim-sheet" id="simSheet" role="document">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <h2 id="simTitle">자금 시뮬레이션 산출 근거</h2>
+        <p class="meta" id="simMeta"></p>
+      </div>
+      <button class="close-btn" id="btnSimClose" type="button" aria-label="산출 근거 닫기">×</button>
+    </div>
+    <div id="simBody"></div>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -1427,6 +1606,11 @@
   const sheetBody = document.getElementById('sheetBody');
   const btnClose = document.getElementById('btnClose');
   const dataMeta = document.getElementById('dataMeta');
+  const simBackdrop = document.getElementById('simBackdrop');
+  const simTitle = document.getElementById('simTitle');
+  const simMeta = document.getElementById('simMeta');
+  const simBody = document.getElementById('simBody');
+  const btnSimClose = document.getElementById('btnSimClose');
 
   // Populate provinces
   REGION_NAMES.forEach(name => {
@@ -1444,6 +1628,7 @@
   let geoBusy = false;
   let lastFocused = null;
   let galleryNav = null;
+  let simLastFocused = null;
 
   const NATION_HINT_NO_GEO = '전국 전체를 보고 있어요. 내 위치 찾기를 누르면 내 주변 반경(10~50km)으로 좁힐 수 있어요.';
   const NATION_HINT_WITH_GEO = '전국 전체를 보고 있어요. 반경을 고르면 내 위치 기준 거리로 좁혀요.';
@@ -1715,6 +1900,8 @@
       bidPrice, loan, acqTax, cashNeeded, grossGain, capGainsTax, netProfit, roi,
       discountPct, score, grade, distKm, distRefLabel: ref.label, distIsUser: !!ref.isUser,
       marketVal, marketIsAppraisal, profitKnown: item.market != null, overFail, ultraLow, bidToAppraisal,
+      ltvPct: Number(rngLtv.value), taxMode, taxRate, acqTaxRate, estBidRatio, estBid, smartEstBid,
+      assumed, repair, eviction,
       comps, contrib, weights, styleKey: currentStyle, styleLabel: styleDef.label,
       parts: comps
     };
@@ -2174,8 +2361,11 @@
       ${buildRightsSection(item)}
       ${buildNotesSection(item)}
 
-      <div class="subcard">
-        <h3>보수적 자금·순수익 시뮬레이션 (LTV ${esc(rngLtv.value)}%)</h3>
+      <div class="subcard sim-card" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="simBackdrop" aria-label="보수적 자금·순수익 시뮬레이션 산출 근거 자세히 보기">
+        <div class="sim-card-head">
+          <h3>보수적 자금·순수익 시뮬레이션 (LTV ${esc(rngLtv.value)}%)</h3>
+          <span class="sim-cue">계산 근거 보기 <span aria-hidden="true">›</span></span>
+        </div>
         <div class="kv-row"><span class="k">예상 낙찰가</span><span class="v">${fmtMan(m.bidPrice)}원</span></div>
         <div class="kv-row"><span class="k">예상 대출금</span><span class="v">-${fmtMan(m.loan)}원</span></div>
         <div class="kv-row"><span class="k">취득세·인수금·수리·명도</span><span class="v">+${fmtMan(m.acqTax + (Number(item.assumed) || 0) + (Number(item.repair) || 0) + (Number(item.eviction) || 0))}원</span></div>
@@ -2184,6 +2374,7 @@
         <div class="kv-row"><span class="k">예상 양도세 (선택 기준)</span>${m.profitKnown ? `<span class="v">-${fmtMan(m.capGainsTax)}원</span>` : `<span class="v" style="color:var(--quiet)">확인 불가</span>`}</div>
         <div class="kv-row total"><span class="k">세후 예상 순수익</span>${m.profitKnown ? `<span class="v" style="color:${m.netProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtMan(m.netProfit)}원 (ROI ${m.roi.toFixed(1)}%)</span>` : `<span class="v" style="color:var(--quiet)">확인 불가</span>`}</div>
         ${m.profitKnown ? '' : `<p class="sheet-note" style="margin-top:4px">실거래 시세가 확인되지 않아 순수익·ROI·양도세는 계산하지 않아요.</p>`}
+        <p class="sim-card-hint">누르면 항목별 계산식과 적용 가정을 자세히 볼 수 있어요.</p>
       </div>
 
       <div class="subcard">
@@ -2217,6 +2408,17 @@
     setupGallery(sheetBody, item);
     attachThumbFallback(sheetBody);
 
+    const simCard = sheetBody.querySelector('.sim-card');
+    if (simCard) {
+      simCard.addEventListener('click', () => openSimBreakdown(item));
+      simCard.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSimBreakdown(item);
+        }
+      });
+    }
+
     document.getElementById('btnSheetFav').addEventListener('click', () => {
       const next = !isFav(id);
       store.set('fav_' + id, next);
@@ -2232,6 +2434,7 @@
 
   function closeDetail() {
     if (!backdrop.classList.contains('open')) return;
+    closeSim();
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
@@ -2240,6 +2443,211 @@
       try { lastFocused.focus(); } catch (_e) { /* ignore */ }
     }
     lastFocused = null;
+  }
+
+  // ── 자금 시뮬레이션 산출 근거 팝업 ──────────────────────────
+  function fmtWon(v) { return fmtMan(v) + '원'; }
+
+  const TAX_MODE_INFO = {
+    short: { label: '단기 매도 (1년 미만)', ratePct: 77 },
+    mid: { label: '중기 보유 (1~2년)', ratePct: 66 },
+    long: { label: '장기 보유 (2년 이상)', ratePct: 25 }
+  };
+
+  function buildSimBreakdownHtml(item, m) {
+    const taxInfo = TAX_MODE_INFO[m.taxMode] || TAX_MODE_INFO.short;
+    const taxOptEl = selTax.options[selTax.selectedIndex];
+    const taxOptText = (taxOptEl && taxOptEl.textContent) ? taxOptEl.textContent : `${taxInfo.label} · ${taxInfo.ratePct}% 가정`;
+    const won = fmtWon;
+    const plus = v => (v > 0 ? `+${won(v)}` : won(0));
+    const minus = v => (v > 0 ? `-${won(v)}` : won(0));
+    const ratioPct = Math.round(m.estBidRatio * 100);
+    const capMarket = Math.round(m.marketVal * m.estBidRatio);
+    const capAppraisal = Math.round(item.appraisal * 0.95);
+    const capBaseLabel = m.marketIsAppraisal ? '감정가' : '시세';
+    const acqRateTxt = `${(m.acqTaxRate * 100).toFixed(1)}%`;
+    const acqRateBasis = item.type === '오피스텔' ? '오피스텔 기준' : '아파트·빌라 기준';
+    const costSum = m.acqTax + m.assumed + m.repair + m.eviction;
+
+    const chips = `
+      <div class="sim-chips">
+        <span class="sim-chip key">LTV ${esc(m.ltvPct)}%</span>
+        <span class="sim-chip">보유·매도 가정: ${esc(taxOptText)}</span>
+        <span class="sim-chip">기준가: 최저입찰가 · ${m.profitKnown ? '실거래 시세' : '감정가(시세 미확인)'}</span>
+      </div>
+    `;
+
+    const step1 = `
+      <section class="sim-step">
+        <h3 class="sim-step-title"><span class="sim-step-no">1</span>초기 투자금(실투자금) 산출</h3>
+        <p class="sim-step-sub">낙찰됐을 때 실제로 먼저 내가 넣어야 하는 현금을 계산해요.</p>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">최저입찰가</span><span class="v">${won(item.minBid)}</span></div>
+          <div class="sim-calc">이번 기일의 최저 입찰 금액이에요.</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">예상 낙찰가</span><span class="v">${won(m.bidPrice)}</span></div>
+          <div class="sim-calc">최저입찰가 ${won(item.minBid)} ÷ 낙찰가율 가정 ${ratioPct}% × 99% = ${won(m.estBid)}<br>상한: ${capBaseLabel}의 ${ratioPct}%(${won(capMarket)}) · 감정가의 95%(${won(capAppraisal)}) → 낮은 상한 ${won(m.smartEstBid)}과 비교해 결정</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">예상 대출금 (LTV ${esc(m.ltvPct)}%)</span><span class="v">${minus(m.loan)}</span></div>
+          <div class="sim-calc">예상 낙찰가 ${won(m.bidPrice)} × ${esc(m.ltvPct)}% = ${won(m.loan)}</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">취득세 (${acqRateTxt})</span><span class="v">${plus(m.acqTax)}</span></div>
+          <div class="sim-calc">예상 낙찰가 ${won(m.bidPrice)} × ${acqRateTxt} (${acqRateBasis}) = ${won(m.acqTax)}</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">인수보증금</span><span class="v">${plus(m.assumed)}</span></div>
+          <div class="sim-calc">${m.assumed > 0 ? '권리분석 결과에 따라 떠안을 수 있는 보증금 인수 가정액이에요.' : '인수할 보증금이 없는 것으로 가정했어요.'}</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">수리·보수비</span><span class="v">${plus(m.repair)}</span></div>
+          <div class="sim-calc">${m.repair > 0 ? '낙찰 후 수리·보수에 드는 비용 가정액이에요.' : '수리·보수비 없음으로 가정했어요.'}</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row"><span class="k">명도·이사비</span><span class="v">${plus(m.eviction)}</span></div>
+          <div class="sim-calc">${m.eviction > 0 ? '점유자 명도·이사에 드는 비용 가정액이에요.' : '명도·이사비 없음으로 가정했어요.'}</div>
+        </div>
+        <div class="sim-line">
+          <div class="sim-row total"><span class="k">필요 실투자금</span><span class="v">${won(m.cashNeeded)}</span></div>
+          <div class="sim-calc">(${won(m.bidPrice)} - ${won(m.loan)}) + ${won(costSum)} = ${won((m.bidPrice - m.loan) + costSum)}${m.cashNeeded === 0 ? ' → 0원 미만은 0원으로 처리' : ''}</div>
+        </div>
+      </section>
+    `;
+
+    let step2;
+    if (m.profitKnown) {
+      const areaItem = (item.areas || []).find(a => a.label === '건물') || (item.areas || [])[0];
+      const areaTxt = areaItem ? areaItem.size : null;
+      const volTxt = item.vol == null ? null : `월 거래량 ${Number(item.vol).toFixed(1)}건`;
+      const basisParts = ['최근 3개월 실거래 중위 ㎡당가' + (areaTxt ? ` × 건물면적 ${areaTxt}` : '') + ` = ${won(m.marketVal)}`];
+      if (volTxt) basisParts.push(volTxt);
+      if (item.marketBasis === 'trades') basisParts.push('단지명 매칭 실거래 기준');
+      const taxCalc = m.grossGain > 0
+        ? `세전 양도차익 ${won(m.grossGain)} × ${taxInfo.ratePct}% = ${won(m.capGainsTax)}`
+        : '세전 양도차익이 0원 이하라 양도세는 0원으로 계산해요.';
+      step2 = `
+        <section class="sim-step">
+          <h3 class="sim-step-title"><span class="sim-step-no">2</span>매도가·양도세 산출</h3>
+          <p class="sim-step-sub">최근 실거래 시세로 팔았다고 가정하고 차익과 양도세를 계산해요.</p>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">예상 매도가 (실거래 시세)</span><span class="v">${won(m.marketVal)}</span></div>
+            <div class="sim-calc">${esc(basisParts.join(' · '))}</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">취득가 (예상 낙찰가)</span><span class="v">${minus(m.bidPrice)}</span></div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">필요경비 (취득세·인수·수리·명도)</span><span class="v">${minus(costSum)}</span></div>
+            <div class="sim-calc">취득세 ${won(m.acqTax)} + 인수보증금 ${won(m.assumed)} + 수리·보수 ${won(m.repair)} + 명도·이사 ${won(m.eviction)} = ${won(costSum)}</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">세전 양도차익</span><span class="v">${won(m.grossGain)}</span></div>
+            <div class="sim-calc">${won(m.marketVal)} - ${won(m.bidPrice)} - ${won(costSum)} = ${won(m.grossGain)}</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">적용 세율 (${esc(taxInfo.label)})</span><span class="v">${taxInfo.ratePct}%</span></div>
+            <div class="sim-calc">선택한 보유·매도 가정: ${esc(taxOptText)}</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">예상 양도세</span><span class="v">${minus(m.capGainsTax)}</span></div>
+            <div class="sim-calc">${taxCalc}</div>
+          </div>
+        </section>
+      `;
+    } else {
+      step2 = `
+        <section class="sim-step">
+          <h3 class="sim-step-title"><span class="sim-step-no">2</span>매도가·양도세 산출</h3>
+          <div class="sim-unknown">
+            <strong>실거래 시세 확인 불가</strong>
+            이 물건은 같은 단지·유형의 실거래 매칭 자료가 없어 예상 매도가를 확인할 수 없어요. 감정가를 시세로 대신 쓰면 실제보다 수익이 커 보이는 착시가 생길 수 있어, 양도세·세후 순수익·수익률(ROI)은 계산하지 않아요.
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">감정가 (참고용 · 시세 아님)</span><span class="v">${won(item.appraisal)}</span></div>
+            <div class="sim-calc">감정기관이 평가한 금액으로 실제 매도 시세와 다를 수 있어요.</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">예상 양도세</span><span class="v muted">확인 불가</span></div>
+            <div class="sim-calc">실거래 시세가 확인되지 않아 계산하지 않아요.</div>
+          </div>
+        </section>
+      `;
+    }
+
+    let step3;
+    if (m.profitKnown) {
+      const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
+      step3 = `
+        <section class="sim-step">
+          <h3 class="sim-step-title"><span class="sim-step-no">3</span>최종 세후 순수익 &amp; 수익률(ROI)</h3>
+          <p class="sim-step-sub">양도세까지 떼고 남는 돈과, 내가 넣은 현금 대비 수익률이에요.</p>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">세전 양도차익</span><span class="v">${won(m.grossGain)}</span></div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row"><span class="k">예상 양도세</span><span class="v">${minus(m.capGainsTax)}</span></div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">세후 순수익</span><span class="v ${profitCls}">${won(m.netProfit)}</span></div>
+            <div class="sim-calc">세전 양도차익 ${won(m.grossGain)} - 예상 양도세 ${won(m.capGainsTax)} = ${won(m.netProfit)}</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">예상 수익률 (ROI)</span><span class="v ${profitCls}">${m.roi.toFixed(1)}%</span></div>
+            <div class="sim-calc">(세후 순수익 ${won(m.netProfit)} ÷ 필요 실투자금 ${won(m.cashNeeded)}) × 100 = ${m.roi.toFixed(1)}%${m.cashNeeded === 0 ? ' · 필요 실투자금이 0원이라 0%로 표시' : ''}</div>
+          </div>
+        </section>
+      `;
+    } else {
+      step3 = `
+        <section class="sim-step">
+          <h3 class="sim-step-title"><span class="sim-step-no">3</span>최종 세후 순수익 &amp; 수익률(ROI)</h3>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">세후 순수익</span><span class="v muted">확인 불가</span></div>
+            <div class="sim-calc">실거래 시세가 확인되지 않아 계산하지 않아요.</div>
+          </div>
+          <div class="sim-line">
+            <div class="sim-row total"><span class="k">예상 수익률 (ROI)</span><span class="v muted">확인 불가</span></div>
+            <div class="sim-calc">수익률은 (세후 순수익 ÷ 필요 실투자금) × 100으로 계산해요. 위 1단계의 초기 필요 실투자금은 그대로 확인할 수 있어요.</div>
+          </div>
+        </section>
+      `;
+    }
+
+    return `
+      ${chips}
+      ${step1}
+      ${step2}
+      ${step3}
+      <p class="sim-disclaimer">실제 대출 한도·취득세(다주택/조정지역)·양도세(비과세/중과)·명도비는 개인 조건과 권리관계에 따라 달라질 수 있습니다.</p>
+    `;
+  }
+
+  function openSimBreakdown(item) {
+    if (!backdrop.classList.contains('open')) return;
+    const m = calcMetrics(item);
+    if (!m) return;
+    simLastFocused = document.activeElement;
+    simTitle.textContent = '자금 시뮬레이션 산출 근거';
+    simMeta.textContent = item.title;
+    simBody.innerHTML = buildSimBreakdownHtml(item, m);
+    simBody.scrollTop = 0;
+    const simSheet = document.getElementById('simSheet');
+    if (simSheet) simSheet.scrollTop = 0;
+    simBackdrop.classList.add('open');
+    simBackdrop.setAttribute('aria-hidden', 'false');
+    btnSimClose.focus();
+  }
+
+  function closeSim() {
+    if (!simBackdrop.classList.contains('open')) return;
+    simBackdrop.classList.remove('open');
+    simBackdrop.setAttribute('aria-hidden', 'true');
+    if (simLastFocused && simLastFocused.isConnected && typeof simLastFocused.focus === 'function') {
+      try { simLastFocused.focus(); } catch (_e) { /* ignore */ }
+    }
+    simLastFocused = null;
   }
 
   function syncBudgetChips() {
@@ -2543,8 +2951,26 @@
 
   btnClose.addEventListener('click', closeDetail);
   backdrop.addEventListener('click', e => { if (e.target === backdrop) closeDetail(); });
+  btnSimClose.addEventListener('click', closeSim);
+  simBackdrop.addEventListener('click', e => { if (e.target === simBackdrop) closeSim(); });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeDetail();
+    if (e.key === 'Escape') {
+      if (simBackdrop.classList.contains('open')) { e.preventDefault(); closeSim(); return; }
+      closeDetail();
+      return;
+    }
+    if (simBackdrop.classList.contains('open')) {
+      if (e.key === 'Tab') {
+        // 산출 근거 팝업 안에서 포커스 순환
+        const focusables = simBackdrop.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])');
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+      return;
+    }
     if (backdrop.classList.contains('open') && galleryNav) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); galleryNav.prev(); }
       if (e.key === 'ArrowRight') { e.preventDefault(); galleryNav.next(); }
