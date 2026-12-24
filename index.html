@@ -588,6 +588,7 @@
   .tag.amber { background: var(--amber-bg); color: var(--amber); }
   .tag.red { background: var(--red-bg); color: var(--red); }
   .tag.blue { background: var(--blue-bg); color: var(--blue); }
+  .tag[hidden] { display: none; }
 
   .item-title {
     margin: 0;
@@ -1696,7 +1697,9 @@
   .map-popup-meta .score-num { font-size: 18px; }
   .map-popup-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .map-popup-tags .tag { font-size: 10px; padding: 2px 6px; }
-  .map-popup .js-map-detail { margin-top: 8px; min-height: 32px; width: 100%; }
+  .map-popup-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .map-popup-actions .js-map-detail { flex: 1 1 auto; min-width: 0; min-height: 32px; }
+  .map-popup-actions .fav-btn { flex: 0 0 auto; min-width: 40px; min-height: 32px; padding: 0 10px; font-size: 15px; }
 
   /* ── 비교함 (카드 버튼 · 플로팅 바 · 모달) ─────────────── */
   body.has-compare-bar .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -1723,6 +1726,24 @@
   .cmp-btn:active { transform: scale(.96); }
   .cmp-btn.is-on { background: var(--key); color: var(--on-key); }
   .cmp-btn:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+  .fav-btn {
+    appearance: none;
+    border: 1px solid var(--fill-strong);
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    background: var(--card);
+    color: var(--quiet);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 120ms ease-out, background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  }
+  .fav-btn:active { transform: scale(.96); }
+  .fav-btn.is-on { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); }
+  .fav-btn:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
 
   .compare-bar {
     position: fixed;
@@ -2876,6 +2897,66 @@
 
   function isFav(id) { return store.get('fav_' + id, 'false') === 'true'; }
 
+  // ── 관심 물건(즐겨찾기) ────────────────────────────────
+  function favCount() {
+    let n = 0;
+    for (const it of ITEMS) if (isFav(it.id)) n++;
+    return n;
+  }
+
+  function updateFavHeader() {
+    if (!btnFavOnly) return;
+    const n = favCount();
+    btnFavOnly.classList.toggle('btn-primary', favOnly);
+    btnFavOnly.setAttribute('aria-pressed', favOnly ? 'true' : 'false');
+    btnFavOnly.textContent = favOnly
+      ? `전체 보기 (${n})`
+      : (n > 0 ? `관심 물건만 (${n})` : '관심 물건만');
+  }
+
+  function syncFavUI() {
+    updateFavHeader();
+    document.querySelectorAll('[data-fav]').forEach(el => {
+      if (el.classList.contains('js-fav-tag')) return;
+      const on = isFav(el.dataset.fav);
+      el.classList.toggle('is-on', on);
+      if (el.classList.contains('js-fav-card')) {
+        el.textContent = on ? '★ 관심' : '☆ 관심';
+        el.setAttribute('aria-label', on ? '관심 물건에서 빼기' : '관심 물건에 저장');
+      } else if (el.classList.contains('js-fav-popup')) {
+        el.textContent = on ? '★' : '☆';
+        el.setAttribute('aria-label', on ? '관심 물건에서 빼기' : '관심 물건에 저장');
+      }
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.js-fav-tag').forEach(tag => { tag.hidden = !isFav(tag.dataset.fav); });
+    const sheetBtn = document.getElementById('btnSheetFav');
+    if (sheetBtn && detailItemId) {
+      const on = isFav(detailItemId);
+      sheetBtn.textContent = on ? '관심 물건 해제' : '관심 물건 저장';
+      sheetBtn.classList.toggle('btn-primary', on);
+    }
+  }
+
+  function toggleFav(id) {
+    if (!ITEMS.some(it => it.id === id)) return false;
+    const next = !isFav(id);
+    store.set('fav_' + id, next);
+    if (favOnly) render();
+    syncFavUI();
+    showToast(next ? '관심 물건에 저장했어요.' : '관심 물건에서 뺐어요.');
+    return next;
+  }
+
+  function emptyMapMessage() {
+    if (favOnly) {
+      return favCount() === 0
+        ? '저장한 관심 물건이 없어요. 목록 카드나 지도 핀의 ☆ 버튼을 눌러 담아 보세요.'
+        : '조건에 맞는 관심 물건이 없어요. 필터를 넓혀 보세요.';
+    }
+    return '조건에 맞는 물건이 없어요. 필터를 넓혀 보세요.';
+  }
+
   // 썸네일이 없거나 로드에 실패했을 때 보여 줄 중립 플레이스홀더(집 아이콘)
   const THUMB_PH_SVG = '<svg class="thumb-ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg>';
   // 갤러리 사진 위 확대 안내 배지(돋보기+) 아이콘
@@ -3299,6 +3380,7 @@
   }
 
   function render() {
+    updateFavHeader();
     const region = selRegion.value;
     const radius = selRadius.value;
     const budget = Number(inpBudget.value) || 3000;
@@ -3379,7 +3461,13 @@
       const showBtn = showOverfailHint
         ? `<div style="margin-top:12px"><button class="btn btn-small btn-primary js-show-overfail" type="button">과유찰 제외 해제로 ${overfailSkipped}건 더 보기</button></div>`
         : '';
-      listEl.innerHTML = `<div class="empty"><strong>조건에 맞는 물건이 없어요</strong>실투자금 한도를 올리거나 반경을 넓혀 보세요.${showBtn}</div>`;
+      if (favOnly) {
+        listEl.innerHTML = favCount() === 0
+          ? `<div class="empty"><strong>저장한 관심 물건이 없어요.</strong>목록 카드나 지도에서 ☆ 관심 버튼을 눌러 담아 보세요.</div>`
+          : `<div class="empty"><strong>조건에 맞는 관심 물건이 없어요</strong>필터를 넓히거나 관심 물건을 더 담아 보세요.</div>`;
+      } else {
+        listEl.innerHTML = `<div class="empty"><strong>조건에 맞는 물건이 없어요</strong>실투자금 한도를 올리거나 반경을 넓혀 보세요.${showBtn}</div>`;
+      }
       updateMapForRows(rows);
       return;
     }
@@ -3396,7 +3484,8 @@
         ? `<span class="tag red">과유찰 주의</span>` : '';
       const daehangTag = m.daehang && m.daehang.assumeCount > 0
         ? `<span class="tag red">대항력 인수 ${esc(fmtMan(m.daehang.estimatedAssumeDeposit))}원</span>` : '';
-      const favTag = isFav(item.id) ? `<span class="tag blue">관심</span>` : '';
+      const fav = isFav(item.id);
+      const favTag = `<span class="tag blue js-fav-tag" data-fav="${escAttr(item.id)}"${fav ? '' : ' hidden'}>관심</span>`;
       const ddayTag = item.dday == null
         ? `<span class="tag">기일 미정</span>`
         : `<span class="tag">D-${esc(item.dday)}</span>`;
@@ -3453,6 +3542,7 @@
           <div class="item-foot">
             <span>감정 ${fmtMan(item.appraisal)} → 최저 ${fmtMan(item.minBid)} · ${esc(marketFoot)}</span>
             <span class="item-foot-actions">
+              <button class="fav-btn js-fav-card${fav ? ' is-on' : ''}" type="button" data-fav="${escAttr(item.id)}" aria-pressed="${fav ? 'true' : 'false'}" aria-label="${fav ? '관심 물건에서 빼기' : '관심 물건에 저장'}">${fav ? '★ 관심' : '☆ 관심'}</button>
               <button class="cmp-btn js-cmp-card${isCompared(item.id) ? ' is-on' : ''}" type="button" data-cmp-id="${escAttr(item.id)}" aria-pressed="${isCompared(item.id) ? 'true' : 'false'}">${isCompared(item.id) ? '비교 중' : '비교 추가'}</button>
               <span>상세·임장 체크 보기</span>
             </span>
@@ -3927,6 +4017,12 @@
         leafletMap.closePopup();
         openDetail(id);
       });
+      const favBtn = el.querySelector('.js-fav-popup');
+      if (favBtn) favBtn.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleFav(favBtn.dataset.fav);
+      });
       el.querySelectorAll('img.thumb-img').forEach(img => img.addEventListener('error', () => {
         const box = img.closest('.map-popup-thumb');
         if (box) box.remove();
@@ -3968,7 +4064,10 @@
           ${m.overFail ? '<span class="tag red">과유찰 주의</span>' : ''}
           ${item.dday == null ? '' : `<span class="tag">D-${esc(item.dday)}</span>`}
         </div>
-        <button class="btn btn-primary btn-small js-map-detail" type="button" data-id="${escAttr(item.id)}">상세 보기</button>
+        <div class="map-popup-actions">
+          <button class="btn btn-primary btn-small js-map-detail" type="button" data-id="${escAttr(item.id)}">상세 보기</button>
+          <button class="fav-btn js-fav-popup${isFav(item.id) ? ' is-on' : ''}" type="button" data-fav="${escAttr(item.id)}" aria-pressed="${isFav(item.id) ? 'true' : 'false'}" aria-label="${isFav(item.id) ? '관심 물건에서 빼기' : '관심 물건에 저장'}">${isFav(item.id) ? '★' : '☆'}</button>
+        </div>
       </div>
     </div>`;
   }
@@ -4022,7 +4121,7 @@
     if (viewMode !== 'map') return;
     if (leafletMap) {
       renderMap(rows);
-      setMapOverlay(rows.length ? '' : '조건에 맞는 물건이 없어요. 필터를 넓혀 보세요.');
+      setMapOverlay(rows.length ? '' : emptyMapMessage());
     }
   }
 
@@ -4050,7 +4149,7 @@
       }
       if (leafletMap) leafletMap.invalidateSize();
       renderMap(lastRows);
-      setMapOverlay(lastRows.length ? '' : '조건에 맞는 물건이 없어요. 필터를 넓혀 보세요.');
+      setMapOverlay(lastRows.length ? '' : emptyMapMessage());
     } else {
       if (mapView) mapView.hidden = true;
       if (listEl) listEl.hidden = false;
@@ -4202,10 +4301,7 @@
     }
 
     document.getElementById('btnSheetFav').addEventListener('click', () => {
-      const next = !isFav(id);
-      store.set('fav_' + id, next);
-      openDetail(id);
-      render();
+      toggleFav(id);
     });
 
     const btnSheetCmp = document.getElementById('btnSheetCmp');
@@ -4821,9 +4917,7 @@
 
   btnFavOnly.addEventListener('click', () => {
     favOnly = !favOnly;
-    btnFavOnly.classList.toggle('btn-primary', favOnly);
-    btnFavOnly.setAttribute('aria-pressed', favOnly ? 'true' : 'false');
-    btnFavOnly.textContent = favOnly ? '전체 보기' : '관심 물건만';
+    updateFavHeader();
     render();
   });
 
@@ -4835,6 +4929,8 @@
 
   listEl.addEventListener('click', e => {
     if (e.target.closest('.js-show-overfail')) { showOverfailItems(); return; }
+    const favBtn = e.target.closest('.js-fav-card');
+    if (favBtn) { e.preventDefault(); e.stopPropagation(); toggleFav(favBtn.dataset.fav); return; }
     const cmpBtn = e.target.closest('.js-cmp-card');
     if (cmpBtn) { e.preventDefault(); e.stopPropagation(); toggleCompare(cmpBtn.dataset.cmpId); return; }
     const card = e.target.closest('.item');
@@ -4842,7 +4938,7 @@
   });
   listEl.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') {
-      if (e.target.closest('.js-cmp-card')) return; // 버튼 자체 클릭으로 처리
+      if (e.target.closest('.js-cmp-card') || e.target.closest('.js-fav-card')) return; // 버튼 자체 클릭으로 처리
       const card = e.target.closest('.item');
       if (card) { e.preventDefault(); openDetail(card.dataset.id); }
     }
