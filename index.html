@@ -3447,11 +3447,12 @@
       if ((Number(item.fails) || 0) < failMin) continue;
       if ((Number(item.vol) || 0) < volMin) continue;
       if (safeOnly && item.rights === 'risk') continue;
-      if (!favOnly && budget < 99999 && m.cashNeeded > budget * 1.35) continue;
-      if (!favOnly && hideOverfail && m.overFail) { overfailSkipped++; continue; }
+      // 오늘 신규만 보기에서는 실투자금 한도를 넘는 물건도 '예산 초과' 배지와 함께 보여준다(관심 물건만 보기와 같은 소프트 필터)
       const freshToday = isNewToday(item);
       if (freshToday) newTodayCount++;
       if (newOnly && !freshToday) continue;
+      if (!favOnly && !newOnly && budget < 99999 && m.cashNeeded > budget * 1.35) continue;
+      if (!favOnly && hideOverfail && m.overFail) { overfailSkipped++; continue; }
       rows.push({ item, m });
     }
 
