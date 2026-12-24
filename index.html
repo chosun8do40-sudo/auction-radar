@@ -1657,13 +1657,13 @@
   .map-popup-wrap .leaflet-popup-content {
     margin: 12px;
     width: auto !important;
-    min-width: 196px;
+    min-width: 244px;
   }
   .map-popup { display: flex; gap: 10px; align-items: flex-start; font-family: inherit; }
   .map-popup-thumb {
     flex: 0 0 auto;
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
     border-radius: 10px;
     overflow: hidden;
     background: var(--fill);
@@ -3986,7 +3986,7 @@
       const lat = Number(item.lat), lng = Number(item.lng);
       if (!isFinite(lat) || !isFinite(lng)) return;
       const mk = L.marker([lat, lng], { icon: pinIcon(item, m), title: item.title, riseOnHover: true, keyboard: true });
-      mk.bindPopup(() => mapPopupHtml(item, m), { maxWidth: 280, minWidth: 210, className: 'map-popup-wrap', autoPanPadding: [24, 28] });
+      mk.bindPopup(() => mapPopupHtml(item, m), { maxWidth: 320, minWidth: 244, className: 'map-popup-wrap', autoPanPadding: [24, 28] });
       mk.addTo(leafletMap);
       mapMarkers.set(item.id, mk);
       pts.push([lat, lng]);
