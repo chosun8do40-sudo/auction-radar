@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2026-12-24T16:17:28+09:00",
+ "updated_at": "2026-12-25T06:37:26+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
@@ -1039,6 +1039,14 @@
    "display_name": "홍은동, 홍은2동, 서대문구, 서울특별시, 03648, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:서울특별시 양천구 목동 553-33": {
+   "status": "ok",
+   "lat": 37.53608,
+   "lng": 126.87585,
+   "precision": "dong",
+   "display_name": "목동, 목5동, 양천구, 서울특별시, 07981, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:서울특별시 양천구 목동 732-5": {
    "status": "ok",
    "lat": 37.53608,
@@ -1078,6 +1086,17 @@
    "precision": "dong",
    "display_name": "당산동3가, 당산1동, 영등포구, 서울특별시, 07257, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 영등포구 신길동": {
+   "status": "ok",
+   "lat": 37.506521,
+   "lng": 126.911911,
+   "precision": "dong",
+   "display_name": "신길동, 영등포구, 서울특별시, 대한민국",
+   "addresstype": "legal"
+  },
+  "nominatim:서울특별시 영등포구 신길동 214-47": {
+   "status": "miss"
   },
   "nominatim:서울특별시 영등포구 양평동6가 8": {
    "status": "ok",
