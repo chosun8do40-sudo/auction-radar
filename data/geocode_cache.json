@@ -1,11 +1,22 @@
 {
  "version": 1,
- "updated_at": "2026-12-23T18:37:48+09:00",
+ "updated_at": "2026-12-24T16:17:28+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
  ],
  "entries": {
+  "nominatim:강원특별자치도 강릉시 주문진읍": {
+   "status": "ok",
+   "lat": 37.895362,
+   "lng": 128.831436,
+   "precision": "dong",
+   "display_name": "주문진읍, 강릉시, 강원특별자치도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:강원특별자치도 강릉시 주문진읍 산110": {
+   "status": "miss"
+  },
   "nominatim:강원특별자치도 원주시 우산동 86-1": {
    "status": "ok",
    "lat": 37.372798,
@@ -14,6 +25,14 @@
    "display_name": "우산동, 원주시, 강원특별자치도, 26334, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:강원특별자치도 평창군 대관령면 382": {
+   "status": "ok",
+   "lat": 37.675538,
+   "lng": 128.707686,
+   "precision": "dong",
+   "display_name": "대관령면, 평창군, 강원특별자치도, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:강원특별자치도 평창군 대화면 686-21": {
    "status": "ok",
    "lat": 37.495644,
@@ -21,6 +40,68 @@
    "precision": "dong",
    "display_name": "대화면, 평창군, 강원특별자치도, 대한민국",
    "addresstype": "town"
+  },
+  "nominatim:강원특별자치도 홍천군 남면 1072-15": {
+   "status": "ok",
+   "lat": 37.618212,
+   "lng": 127.767664,
+   "precision": "dong",
+   "display_name": "남면, 홍천군, 강원특별자치도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:강원특별자치도 횡성군 둔내면 120-7": {
+   "status": "ok",
+   "lat": 37.51354,
+   "lng": 128.21736,
+   "precision": "dong",
+   "display_name": "둔내면, 횡성군, 강원특별자치도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경기도 고양시 덕양구 삼송동": {
+   "status": "ok",
+   "lat": 37.65184,
+   "lng": 126.889723,
+   "precision": "dong",
+   "display_name": "삼송동, 삼송1동, 덕양구, 고양시, 경기도, 10589, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 고양시 덕양구 삼송동 295": {
+   "status": "miss"
+  },
+  "nominatim:경기도 고양시 일산동구 식사동 210-1": {
+   "status": "ok",
+   "lat": 37.677873,
+   "lng": 126.813317,
+   "precision": "dong",
+   "display_name": "식사동, 일산동구, 고양시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 고양시 일산동구 중산동 1566": {
+   "status": "ok",
+   "lat": 37.690154,
+   "lng": 126.780431,
+   "precision": "dong",
+   "display_name": "중산동, 중산1동, 일산동구, 고양시, 경기도, 10333, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 고양시 일산서구 대화동 742-21": {
+   "status": "ok",
+   "lat": 37.677733,
+   "lng": 126.750292,
+   "precision": "dong",
+   "display_name": "대화동, 일산서구, 고양시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 광주시 경안동": {
+   "status": "ok",
+   "lat": 37.41126,
+   "lng": 127.25393,
+   "precision": "dong",
+   "display_name": "경안동, 광주시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 광주시 경안동 141-1": {
+   "status": "miss"
   },
   "nominatim:경기도 광주시 목현동": {
    "status": "ok",
@@ -33,6 +114,66 @@
   "nominatim:경기도 광주시 목현동 84-4": {
    "status": "miss"
   },
+  "nominatim:경기도 광주시 쌍령동": {
+   "status": "ok",
+   "lat": 37.40308,
+   "lng": 127.27084,
+   "precision": "dong",
+   "display_name": "쌍령동, 대쌍령리, 광주시, 경기도, 12791, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 광주시 쌍령동 191-27": {
+   "status": "miss"
+  },
+  "nominatim:경기도 광주시 쌍령동 418-29": {
+   "status": "miss"
+  },
+  "nominatim:경기도 구리시 갈매동 665": {
+   "status": "ok",
+   "lat": 37.631056,
+   "lng": 127.116805,
+   "precision": "dong",
+   "display_name": "갈매동, 구리시, 경기도, 11902, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 군포시 금정동": {
+   "status": "ok",
+   "lat": 37.365354,
+   "lng": 126.939344,
+   "precision": "dong",
+   "display_name": "금정동, 군포시, 경기도, 15827, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 군포시 금정동 47-24": {
+   "status": "miss"
+  },
+  "nominatim:경기도 김포시 구래동": {
+   "status": "ok",
+   "lat": 37.643866,
+   "lng": 126.629048,
+   "precision": "dong",
+   "display_name": "구래동, 양곡리, 김포시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 김포시 구래동 6871-53": {
+   "status": "miss"
+  },
+  "nominatim:경기도 김포시 구래동 6878-12": {
+   "status": "ok",
+   "lat": 37.643866,
+   "lng": 126.629048,
+   "precision": "dong",
+   "display_name": "구래동, 양곡리, 김포시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 남양주시 다산동 6073-2": {
+   "status": "ok",
+   "lat": 37.607395,
+   "lng": 127.149629,
+   "precision": "dong",
+   "display_name": "2통, 다산동, 진건지구, 다산1동, 남양주시, 경기도, 12253, 대한민국",
+   "addresstype": "neighbourhood"
+  },
   "nominatim:경기도 남양주시 다산동 6192-1": {
    "status": "ok",
    "lat": 37.612259,
@@ -40,6 +181,22 @@
    "precision": "dong",
    "display_name": "다산동, 지막, 다산1동, 남양주시, 경기도, 12251, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:경기도 남양주시 호평동 724": {
+   "status": "ok",
+   "lat": 37.657639,
+   "lng": 127.246594,
+   "precision": "dong",
+   "display_name": "호평동, 남양주시, 경기도, 12147, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 남양주시 화도읍 552": {
+   "status": "ok",
+   "lat": 37.653831,
+   "lng": 127.319678,
+   "precision": "dong",
+   "display_name": "화도읍, 남양주시, 경기도, 12181, 대한민국",
+   "addresstype": "town"
   },
   "nominatim:경기도 부천시 원미구 심곡동": {
    "status": "ok",
@@ -52,6 +209,17 @@
   "nominatim:경기도 부천시 원미구 심곡동 391-4": {
    "status": "miss"
   },
+  "nominatim:경기도 성남시 분당구 야탑동": {
+   "status": "ok",
+   "lat": 37.40583,
+   "lng": 127.14583,
+   "precision": "dong",
+   "display_name": "야탑동, 분당구, 성남시, 경기도, 13512, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 성남시 분당구 야탑동 334": {
+   "status": "miss"
+  },
   "nominatim:경기도 성남시 중원구 성남동 4933": {
    "status": "ok",
    "lat": 37.43068,
@@ -59,6 +227,80 @@
    "precision": "dong",
    "display_name": "성남동, 중원구, 성남시, 경기도, 13366, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:경기도 안성시 공도읍": {
+   "status": "ok",
+   "lat": 36.9915,
+   "lng": 127.17214,
+   "precision": "dong",
+   "display_name": "공도읍, 안성시, 경기도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경기도 안성시 공도읍 36-1": {
+   "status": "miss"
+  },
+  "nominatim:경기도 양주시 덕계동 856": {
+   "status": "ok",
+   "lat": 37.821229,
+   "lng": 127.046267,
+   "precision": "dong",
+   "display_name": "덕계동, 회천2동, 회천신도시, 양주시, 경기도, 11443, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 양주시 산북동": {
+   "status": "ok",
+   "lat": 37.80282,
+   "lng": 127.043225,
+   "precision": "dong",
+   "display_name": "산북동, 양주시, 경기도, 11497, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 양주시 산북동 329-12": {
+   "status": "miss"
+  },
+  "nominatim:경기도 양주시 장흥면": {
+   "status": "ok",
+   "lat": 37.717773,
+   "lng": 126.94124,
+   "precision": "dong",
+   "display_name": "장흥면, 양주시, 경기도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경기도 양주시 장흥면 448-2": {
+   "status": "miss"
+  },
+  "nominatim:경기도 오산시 수청동": {
+   "status": "ok",
+   "lat": 37.16844,
+   "lng": 127.06246,
+   "precision": "dong",
+   "display_name": "수청동, 오산시, 경기도, 18114, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 오산시 수청동 608-3": {
+   "status": "miss"
+  },
+  "nominatim:경기도 파주시 조리읍": {
+   "status": "ok",
+   "lat": 37.753248,
+   "lng": 126.814087,
+   "precision": "dong",
+   "display_name": "조리읍, 파주시, 경기도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경기도 파주시 조리읍 125-22": {
+   "status": "miss"
+  },
+  "nominatim:경기도 파주시 조리읍 157-11": {
+   "status": "miss"
+  },
+  "nominatim:경기도 포천시 소흘읍": {
+   "status": "ok",
+   "lat": 37.827933,
+   "lng": 127.145873,
+   "precision": "dong",
+   "display_name": "소흘읍, 포천시, 경기도, 11175, 대한민국",
+   "addresstype": "town"
   },
   "nominatim:경기도 포천시 신북면": {
    "status": "ok",
@@ -71,12 +313,76 @@
   "nominatim:경기도 포천시 신북면 101-3": {
    "status": "miss"
   },
+  "nominatim:경상남도 거제시 수월동 823": {
+   "status": "ok",
+   "lat": 34.89022,
+   "lng": 128.654786,
+   "precision": "dong",
+   "display_name": "수월동, 수양동, 거제시, 경상남도, 53241, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 거제시 아주동 320-4": {
+   "status": "ok",
+   "lat": 34.868629,
+   "lng": 128.6917,
+   "precision": "dong",
+   "display_name": "아주동, 거제시, 경상남도, 대한민국",
+   "addresstype": "city_district"
+  },
+  "nominatim:경상남도 거제시 장평동 13-1": {
+   "status": "ok",
+   "lat": 34.899291,
+   "lng": 128.599295,
+   "precision": "dong",
+   "display_name": "장평동, 거제시, 경상남도, 대한민국",
+   "addresstype": "city_district"
+  },
   "nominatim:경상남도 김해시 부곡동 802-7": {
    "status": "ok",
    "lat": 35.211427,
    "lng": 128.796673,
    "precision": "dong",
    "display_name": "부곡동, 장유, 김해시, 경상남도, 50990, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 김해시 삼방동 22-21": {
+   "status": "ok",
+   "lat": 35.25167,
+   "lng": 128.90759,
+   "precision": "dong",
+   "display_name": "삼방동, 김해시, 경상남도, 50814, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 김해시 삼정동 197-13": {
+   "status": "ok",
+   "lat": 35.22882,
+   "lng": 128.89814,
+   "precision": "dong",
+   "display_name": "삼정동, 김해시, 경상남도, 50933, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 김해시 진영읍 1611-3": {
+   "status": "ok",
+   "lat": 35.304322,
+   "lng": 128.733121,
+   "precision": "dong",
+   "display_name": "진영읍, 김해시, 경상남도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상남도 밀양시 가곡동 745-8": {
+   "status": "ok",
+   "lat": 35.47361,
+   "lng": 128.7801,
+   "precision": "dong",
+   "display_name": "가곡동, 예림리, 밀양시, 경상남도, 50445, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 밀양시 교동 1227": {
+   "status": "ok",
+   "lat": 35.50908,
+   "lng": 128.76504,
+   "precision": "dong",
+   "display_name": "교동, 밀양시, 경상남도, 50420, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:경상남도 밀양시 삼랑진읍 814-70": {
@@ -87,6 +393,54 @@
    "display_name": "삼랑진읍, 밀양시, 경상남도, 50467, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:경상남도 밀양시 삼문동 355-41": {
+   "status": "ok",
+   "lat": 35.4831,
+   "lng": 128.752977,
+   "precision": "dong",
+   "display_name": "삼문동, 감천리, 밀양시, 경상남도, 50440, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 사천시 곤명면 288-1": {
+   "status": "ok",
+   "lat": 35.1205,
+   "lng": 127.94502,
+   "precision": "dong",
+   "display_name": "곤명면, 사천시, 하동군, 경상남도, 52500, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상남도 사천시 용강동 924": {
+   "status": "ok",
+   "lat": 34.951179,
+   "lng": 128.08692,
+   "precision": "dong",
+   "display_name": "용강동, 벌용동, 사천시, 경상남도, 52550, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 양산시 물금읍 1284": {
+   "status": "ok",
+   "lat": 35.310223,
+   "lng": 128.986544,
+   "precision": "dong",
+   "display_name": "물금읍, 양산시, 경상남도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상남도 양산시 평산동 568-20": {
+   "status": "ok",
+   "lat": 35.38574,
+   "lng": 129.13113,
+   "precision": "dong",
+   "display_name": "평산동, 웅상, 양산시, 경상남도, 50541, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창녕군 남지읍 981-13": {
+   "status": "ok",
+   "lat": 35.42803,
+   "lng": 128.43144,
+   "precision": "dong",
+   "display_name": "남지읍, 창녕군, 경상남도, 50341, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:경상남도 창원시 마산합포구 산호동 7-5": {
    "status": "ok",
    "lat": 35.21712,
@@ -94,6 +448,89 @@
    "precision": "dong",
    "display_name": "산호동, 마산합포구, 창원시, 경상남도, 51331, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창원시 마산합포구 예곡동 43": {
+   "status": "ok",
+   "lat": 35.169742,
+   "lng": 128.54559,
+   "precision": "dong",
+   "display_name": "예곡동, 마산합포구, 창원시, 경상남도, 51768, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창원시 마산합포구 월영동 275-4": {
+   "status": "ok",
+   "lat": 35.17524,
+   "lng": 128.5572,
+   "precision": "dong",
+   "display_name": "월영동, 마산합포구, 창원시, 경상남도, 51771, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창원시 마산회원구 내서읍": {
+   "status": "ok",
+   "lat": 35.246768,
+   "lng": 128.507633,
+   "precision": "address",
+   "display_name": "내서읍 행정복지센터, 65, 중리상곡로, 마산회원구, 창원시, 경상남도, 51229, 대한민국",
+   "addresstype": "office"
+  },
+  "nominatim:경상남도 창원시 마산회원구 내서읍 324": {
+   "status": "miss"
+  },
+  "nominatim:경상남도 창원시 의창구 팔용동 67": {
+   "status": "ok",
+   "lat": 35.24543,
+   "lng": 128.61784,
+   "precision": "dong",
+   "display_name": "팔용동, 의창구, 창원시, 경상남도, 51389, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창원시 진해구 경화동 751": {
+   "status": "ok",
+   "lat": 35.15998,
+   "lng": 128.69073,
+   "precision": "dong",
+   "display_name": "경화동, 진해구, 창원시, 경상남도, 51671, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 창원시 진해구 마천동 99-3": {
+   "status": "ok",
+   "lat": 35.126792,
+   "lng": 128.783555,
+   "precision": "dong",
+   "display_name": "마천동, 진해구, 창원시, 경상남도, 51598, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상남도 하동군 횡천면 517-2": {
+   "status": "ok",
+   "lat": 35.11645,
+   "lng": 127.81413,
+   "precision": "dong",
+   "display_name": "횡천면, 하동군, 경상남도, 52319, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상남도 함안군 칠원읍 1-1": {
+   "status": "ok",
+   "lat": 35.29564,
+   "lng": 128.52186,
+   "precision": "dong",
+   "display_name": "칠원읍, 함안군, 경상남도, 52033, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상남도 함안군 칠원읍 950-4": {
+   "status": "ok",
+   "lat": 35.29564,
+   "lng": 128.52186,
+   "precision": "dong",
+   "display_name": "칠원읍, 함안군, 경상남도, 52033, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 경산시 진량읍 122-3": {
+   "status": "ok",
+   "lat": 35.87092,
+   "lng": 128.83302,
+   "precision": "dong",
+   "display_name": "진량읍, 경산시, 경상북도, 대한민국",
+   "addresstype": "town"
   },
   "nominatim:경상북도 경주시 건천읍": {
    "status": "ok",
@@ -119,12 +556,60 @@
    "display_name": "초전면, 성주군, 경상북도, 40013, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:경상북도 영양군 영양읍 228-10": {
+   "status": "ok",
+   "lat": 36.665829,
+   "lng": 129.114368,
+   "precision": "dong",
+   "display_name": "영양읍, 영양군, 경상북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 울진군 북면 1116-3": {
+   "status": "ok",
+   "lat": 37.07961,
+   "lng": 129.33135,
+   "precision": "dong",
+   "display_name": "북면, 울진군, 경상북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 울진군 북면 253": {
+   "status": "ok",
+   "lat": 37.07961,
+   "lng": 129.33135,
+   "precision": "dong",
+   "display_name": "북면, 울진군, 경상북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 포항시 북구 창포동 622-13": {
+   "status": "ok",
+   "lat": 36.06946,
+   "lng": 129.36628,
+   "precision": "dong",
+   "display_name": "창포동, 우창동, 북구, 포항시, 경상북도, 37627, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:광주광역시 광산구 수완동 188-4": {
+   "status": "ok",
+   "lat": 35.193306,
+   "lng": 126.821099,
+   "precision": "dong",
+   "display_name": "수완동, 광산구, 광주, 전남광주통합특별시, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:광주광역시 광산구 쌍암동 694-74": {
    "status": "ok",
    "lat": 35.218179,
    "lng": 126.849149,
    "precision": "dong",
    "display_name": "쌍암동, 첨단1동, 광산구, 광주, 전남광주통합특별시, 62277, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:광주광역시 동구 대인동 41-4": {
+   "status": "ok",
+   "lat": 35.154038,
+   "lng": 126.915386,
+   "precision": "dong",
+   "display_name": "대인동, 충장동, 동구, 광주, 전남광주통합특별시, 61473, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:광주광역시 동구 학동 622-5": {
@@ -159,12 +644,28 @@
    "display_name": "비래동, 대덕구, 대전광역시, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:대전광역시 유성구 구암동 627-1": {
+   "status": "ok",
+   "lat": 36.355204,
+   "lng": 127.326176,
+   "precision": "dong",
+   "display_name": "구암동, 온천1동, 유성구, 대전광역시, 34174, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:대전광역시 유성구 봉명동 612-2": {
    "status": "ok",
    "lat": 36.353728,
    "lng": 127.344977,
    "precision": "dong",
    "display_name": "봉명동, 온천1동, 유성구, 대전광역시, 34187, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:대전광역시 유성구 지족동 853": {
+   "status": "ok",
+   "lat": 36.380243,
+   "lng": 127.307585,
+   "precision": "dong",
+   "display_name": "지족동, 노은3동, 유성구, 대전광역시, 34074, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:대전광역시 중구 태평동 554": {
@@ -183,6 +684,14 @@
    "display_name": "금사동, 금사회동동, 금정구, 부산광역시, 46264, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:부산광역시 기장군 기장읍 81-5": {
+   "status": "ok",
+   "lat": 35.23858,
+   "lng": 129.215816,
+   "precision": "dong",
+   "display_name": "기장읍, 기장군, 부산광역시, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:부산광역시 동래구 온천동 1129-4": {
    "status": "ok",
    "lat": 35.215872,
@@ -191,12 +700,140 @@
    "display_name": "온천동, 온천1동, 동래구, 부산광역시, 47718, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:부산광역시 부산진구 당감동 234-10": {
+   "status": "ok",
+   "lat": 35.166683,
+   "lng": 129.033972,
+   "precision": "dong",
+   "display_name": "당감동, 당감4동, 부산진구, 부산광역시, 47147, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 당감동 234-13": {
+   "status": "ok",
+   "lat": 35.166683,
+   "lng": 129.033972,
+   "precision": "dong",
+   "display_name": "당감동, 당감4동, 부산진구, 부산광역시, 47147, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 당감동 236-53": {
+   "status": "ok",
+   "lat": 35.166683,
+   "lng": 129.033972,
+   "precision": "dong",
+   "display_name": "당감동, 당감4동, 부산진구, 부산광역시, 47147, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 당감동 244-15": {
+   "status": "ok",
+   "lat": 35.166683,
+   "lng": 129.033972,
+   "precision": "dong",
+   "display_name": "당감동, 당감4동, 부산진구, 부산광역시, 47147, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 부암동 216-3": {
+   "status": "ok",
+   "lat": 35.168681,
+   "lng": 129.042601,
+   "precision": "dong",
+   "display_name": "부암동, 부암3동, 부산진구, 부산광역시, 47143, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 부암동 216-5": {
+   "status": "ok",
+   "lat": 35.168681,
+   "lng": 129.042601,
+   "precision": "dong",
+   "display_name": "부암동, 부암3동, 부산진구, 부산광역시, 47143, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 부암동 289-30": {
+   "status": "ok",
+   "lat": 35.168681,
+   "lng": 129.042601,
+   "precision": "dong",
+   "display_name": "부암동, 부암3동, 부산진구, 부산광역시, 47143, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 부암동 289-52": {
+   "status": "ok",
+   "lat": 35.168681,
+   "lng": 129.042601,
+   "precision": "dong",
+   "display_name": "부암동, 부암3동, 부산진구, 부산광역시, 47143, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 부산진구 부암동 298-75": {
+   "status": "ok",
+   "lat": 35.168681,
+   "lng": 129.042601,
+   "precision": "dong",
+   "display_name": "부암동, 부암3동, 부산진구, 부산광역시, 47143, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:부산광역시 부산진구 부전동 98-10": {
    "status": "ok",
    "lat": 35.156999,
    "lng": 129.058582,
    "precision": "dong",
    "display_name": "부전동, 부전2동, 부산진구, 부산광역시, 47291, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 북구 구포동 1207-21": {
+   "status": "ok",
+   "lat": 35.19957,
+   "lng": 129.00564,
+   "precision": "dong",
+   "display_name": "구포동, 구포3동, 북구, 부산광역시, 46633, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 사상구 모라동 313": {
+   "status": "ok",
+   "lat": 35.185577,
+   "lng": 128.993887,
+   "precision": "dong",
+   "display_name": "모라동, 모라1동, 사상구, 부산광역시, 46934, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 사상구 학장동 168-14": {
+   "status": "ok",
+   "lat": 35.142219,
+   "lng": 128.984318,
+   "precision": "dong",
+   "display_name": "학장동, 사상구, 부산광역시, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 사하구 하단동 416-4": {
+   "status": "ok",
+   "lat": 35.111495,
+   "lng": 128.959558,
+   "precision": "dong",
+   "display_name": "하단동, 하단2동, 사하구, 부산광역시, 49305, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 사하구 하단동 618-11": {
+   "status": "ok",
+   "lat": 35.111495,
+   "lng": 128.959558,
+   "precision": "dong",
+   "display_name": "하단동, 하단2동, 사하구, 부산광역시, 49305, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 연제구 거제동 36-5": {
+   "status": "ok",
+   "lat": 35.18762,
+   "lng": 129.06912,
+   "precision": "dong",
+   "display_name": "거제동, 거제2동, 연제구, 부산광역시, 47526, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:부산광역시 중구 대청동4가 75-167": {
+   "status": "ok",
+   "lat": 35.10634,
+   "lng": 129.02998,
+   "precision": "dong",
+   "display_name": "대청동4가, 대청동, 중구, 부산광역시, 48933, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:부산광역시 해운대구 반송동": {
@@ -226,6 +863,14 @@
    "display_name": "압구정동, 강남구, 서울특별시, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:서울특별시 강남구 역삼동 677-12": {
+   "status": "ok",
+   "lat": 37.49988,
+   "lng": 127.03856,
+   "precision": "dong",
+   "display_name": "역삼동, 역삼2동, 강남구, 서울특별시, 06220, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:서울특별시 강동구 길동 413-37": {
    "status": "ok",
    "lat": 37.539831,
@@ -233,6 +878,62 @@
    "precision": "dong",
    "display_name": "길동, 강동구, 서울특별시, 대한민국",
    "addresstype": "suburb"
+  },
+  "nominatim:서울특별시 강서구 마곡동 2-30": {
+   "status": "ok",
+   "lat": 37.566575,
+   "lng": 126.826243,
+   "precision": "dong",
+   "display_name": "마곡동, 방화1동, 강서구, 서울특별시, 07788, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 강서구 마곡동 795-1": {
+   "status": "ok",
+   "lat": 37.566575,
+   "lng": 126.826243,
+   "precision": "dong",
+   "display_name": "마곡동, 방화1동, 강서구, 서울특별시, 07788, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 강서구 화곡동 370-5": {
+   "status": "ok",
+   "lat": 37.54208,
+   "lng": 126.84656,
+   "precision": "dong",
+   "display_name": "화곡동, 화곡본동, 강서구, 서울특별시, 07722, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 강서구 화곡동 61-27": {
+   "status": "ok",
+   "lat": 37.54208,
+   "lng": 126.84656,
+   "precision": "dong",
+   "display_name": "화곡동, 화곡본동, 강서구, 서울특별시, 07722, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 강서구 화곡동 937-7": {
+   "status": "ok",
+   "lat": 37.54208,
+   "lng": 126.84656,
+   "precision": "dong",
+   "display_name": "화곡동, 화곡본동, 강서구, 서울특별시, 07722, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 관악구 봉천동 1689-8": {
+   "status": "ok",
+   "lat": 37.484665,
+   "lng": 126.948496,
+   "precision": "dong",
+   "display_name": "봉천동, 중앙동, 관악구, 서울특별시, 08748, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 구로구 개봉동 370-7": {
+   "status": "ok",
+   "lat": 37.493163,
+   "lng": 126.851736,
+   "precision": "dong",
+   "display_name": "개봉동, 개봉2동, 구로구, 서울특별시, 08338, 대한민국",
+   "addresstype": "quarter"
   },
   "nominatim:서울특별시 구로구 구로동": {
    "status": "ok",
@@ -250,6 +951,30 @@
    "display_name": "크린토피아, 97, 새말로, 구로5동, 구로구, 서울특별시, 08288, 대한민국",
    "addresstype": "shop"
   },
+  "nominatim:서울특별시 구로구 구로동 97-4": {
+   "status": "ok",
+   "lat": 37.494585,
+   "lng": 126.884548,
+   "precision": "dong",
+   "display_name": "구로동, 구로2동, 구로구, 서울특별시, 08285, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 구로구 구로동 97-8": {
+   "status": "ok",
+   "lat": 37.494585,
+   "lng": 126.884548,
+   "precision": "dong",
+   "display_name": "구로동, 구로2동, 구로구, 서울특별시, 08285, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 구로구 궁동 134-4": {
+   "status": "ok",
+   "lat": 37.500669,
+   "lng": 126.828073,
+   "precision": "dong",
+   "display_name": "궁동, 수궁동, 구로구, 서울특별시, 08248, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:서울특별시 금천구 가산동 140-9": {
    "status": "ok",
    "lat": 37.475325,
@@ -257,6 +982,137 @@
    "precision": "dong",
    "display_name": "가산동, 금천구, 서울특별시, 대한민국",
    "addresstype": "suburb"
+  },
+  "nominatim:서울특별시 금천구 가산동 143-6": {
+   "status": "ok",
+   "lat": 37.475325,
+   "lng": 126.886395,
+   "precision": "dong",
+   "display_name": "가산동, 금천구, 서울특별시, 대한민국",
+   "addresstype": "suburb"
+  },
+  "nominatim:서울특별시 금천구 독산동 1147": {
+   "status": "ok",
+   "lat": 37.468399,
+   "lng": 126.897957,
+   "precision": "dong",
+   "display_name": "독산동, 독산4동, 금천구, 서울특별시, 08579, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 금천구 독산동 336-29": {
+   "status": "ok",
+   "lat": 37.468399,
+   "lng": 126.897957,
+   "precision": "dong",
+   "display_name": "독산동, 독산4동, 금천구, 서울특별시, 08579, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 금천구 독산동 877-1": {
+   "status": "ok",
+   "lat": 37.468399,
+   "lng": 126.897957,
+   "precision": "dong",
+   "display_name": "독산동, 독산4동, 금천구, 서울특별시, 08579, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 금천구 독산동 929-6": {
+   "status": "ok",
+   "lat": 37.468399,
+   "lng": 126.897957,
+   "precision": "dong",
+   "display_name": "독산동, 독산4동, 금천구, 서울특별시, 08579, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 마포구 신공덕동 1-48": {
+   "status": "ok",
+   "lat": 37.5447,
+   "lng": 126.95606,
+   "precision": "dong",
+   "display_name": "신공덕동, 35통, 공덕동, 마포구, 서울특별시, 04209, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 서대문구 홍은동 268-11": {
+   "status": "ok",
+   "lat": 37.59296,
+   "lng": 126.93733,
+   "precision": "dong",
+   "display_name": "홍은동, 홍은2동, 서대문구, 서울특별시, 03648, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 양천구 목동 732-5": {
+   "status": "ok",
+   "lat": 37.53608,
+   "lng": 126.87585,
+   "precision": "dong",
+   "display_name": "목동, 목5동, 양천구, 서울특별시, 07981, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 양천구 신월동 131-2": {
+   "status": "ok",
+   "lat": 37.52782,
+   "lng": 126.83692,
+   "precision": "dong",
+   "display_name": "신월동, 신월1동, 양천구, 서울특별시, 07926, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 양천구 신월동 185-28": {
+   "status": "ok",
+   "lat": 37.52782,
+   "lng": 126.83692,
+   "precision": "dong",
+   "display_name": "신월동, 신월1동, 양천구, 서울특별시, 07926, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 양천구 신월동 67-14": {
+   "status": "ok",
+   "lat": 37.52782,
+   "lng": 126.83692,
+   "precision": "dong",
+   "display_name": "신월동, 신월1동, 양천구, 서울특별시, 07926, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 영등포구 당산동3가 395-12": {
+   "status": "ok",
+   "lat": 37.52616,
+   "lng": 126.89724,
+   "precision": "dong",
+   "display_name": "당산동3가, 당산1동, 영등포구, 서울특별시, 07257, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 영등포구 양평동6가 8": {
+   "status": "ok",
+   "lat": 37.541829,
+   "lng": 126.890214,
+   "precision": "dong",
+   "display_name": "양평동6가, 양평2동, 영등포구, 서울특별시, 07202, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 영등포구 영등포동8가 45-8": {
+   "status": "ok",
+   "lat": 37.52872,
+   "lng": 126.90411,
+   "precision": "dong",
+   "display_name": "영등포동8가, 영등포동, 영등포구, 서울특별시, 07215, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 은평구 갈현동": {
+   "status": "ok",
+   "lat": 37.6209,
+   "lng": 126.912756,
+   "precision": "dong",
+   "display_name": "갈현동, 은평구, 서울특별시, 대한민국",
+   "addresstype": "legal"
+  },
+  "nominatim:서울특별시 은평구 갈현동 12-371": {
+   "status": "miss"
+  },
+  "nominatim:서울특별시 은평구 불광동 446-14": {
+   "status": "ok",
+   "lat": 37.616065,
+   "lng": 126.933958,
+   "precision": "dong",
+   "display_name": "불광동, 불광1동, 은평구, 서울특별시, 03363, 대한민국",
+   "addresstype": "quarter"
   },
   "nominatim:서울특별시 중랑구 망우동 400-14": {
    "status": "ok",
@@ -298,12 +1154,108 @@
    "display_name": "반구동, 반구1동, 중구, 울산광역시, 44501, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:울산광역시 중구 반구동 795-4": {
+   "status": "ok",
+   "lat": 35.55899,
+   "lng": 129.3444,
+   "precision": "dong",
+   "display_name": "반구동, 반구1동, 중구, 울산광역시, 44501, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 강화군 강화읍 822-2": {
+   "status": "ok",
+   "lat": 37.748207,
+   "lng": 126.483532,
+   "precision": "dong",
+   "display_name": "강화읍, 강화군, 인천광역시, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:인천광역시 남동구 간석동 37-152": {
+   "status": "ok",
+   "lat": 37.462753,
+   "lng": 126.703637,
+   "precision": "dong",
+   "display_name": "간석동, 간석1동, 남동구, 인천광역시, 21506, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 간석동 542-5": {
+   "status": "ok",
+   "lat": 37.462753,
+   "lng": 126.703637,
+   "precision": "dong",
+   "display_name": "간석동, 간석1동, 남동구, 인천광역시, 21506, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 간석동 894-1": {
+   "status": "ok",
+   "lat": 37.462753,
+   "lng": 126.703637,
+   "precision": "dong",
+   "display_name": "간석동, 간석1동, 남동구, 인천광역시, 21506, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:인천광역시 남동구 구월동 1109-5": {
    "status": "ok",
    "lat": 37.449345,
    "lng": 126.708084,
    "precision": "dong",
    "display_name": "구월동, 구월1동, 남동구, 인천광역시, 21564, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 구월동 1143-13": {
+   "status": "ok",
+   "lat": 37.449345,
+   "lng": 126.708084,
+   "precision": "dong",
+   "display_name": "구월동, 구월1동, 남동구, 인천광역시, 21564, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 논현동 644-4": {
+   "status": "ok",
+   "lat": 37.40311,
+   "lng": 126.726179,
+   "precision": "dong",
+   "display_name": "논현동, 논현1동, 남동구, 인천광역시, 21653, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 만수동 866-13": {
+   "status": "ok",
+   "lat": 37.45291,
+   "lng": 126.73583,
+   "precision": "dong",
+   "display_name": "만수동, 만수1동, 남동구, 인천광역시, 21541, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 미추홀구 도화동 625-3": {
+   "status": "ok",
+   "lat": 37.471349,
+   "lng": 126.661718,
+   "precision": "dong",
+   "display_name": "도화동, 도화2·3동, 미추홀구, 인천광역시, 22102, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 미추홀구 숭의동 359-1": {
+   "status": "ok",
+   "lat": 37.46332,
+   "lng": 126.649841,
+   "precision": "dong",
+   "display_name": "숭의동, 숭의2동, 미추홀구, 인천광역시, 22169, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 미추홀구 주안동 219-4": {
+   "status": "ok",
+   "lat": 37.45878,
+   "lng": 126.679789,
+   "precision": "dong",
+   "display_name": "주안동, 주안1동, 미추홀구, 인천광역시, 22139, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 미추홀구 주안동 325-2": {
+   "status": "ok",
+   "lat": 37.45878,
+   "lng": 126.679789,
+   "precision": "dong",
+   "display_name": "주안동, 주안1동, 미추홀구, 인천광역시, 22139, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:인천광역시 미추홀구 주안동 94-3": {
@@ -314,6 +1266,41 @@
    "display_name": "주안동, 주안1동, 미추홀구, 인천광역시, 22139, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:인천광역시 부평구 부평동": {
+   "status": "ok",
+   "lat": 37.490698,
+   "lng": 126.723817,
+   "precision": "dong",
+   "display_name": "부평동, 부평구, 인천광역시, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 부평구 부평동 379-82": {
+   "status": "miss"
+  },
+  "nominatim:인천광역시 부평구 부평동 409-1": {
+   "status": "ok",
+   "lat": 37.490698,
+   "lng": 126.723817,
+   "precision": "dong",
+   "display_name": "부평동, 부평구, 인천광역시, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 서해구 검암동 664-10": {
+   "status": "ok",
+   "lat": 37.56569,
+   "lng": 126.67546,
+   "precision": "dong",
+   "display_name": "검암동, 검암경서동, 서해구, 인천광역시, 22696, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 연수구 동춘동 810": {
+   "status": "ok",
+   "lat": 37.404698,
+   "lng": 126.665092,
+   "precision": "dong",
+   "display_name": "동춘동, 동춘1동, 연수구, 인천광역시, 21971, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:인천광역시 영종구 운서동 3050-2": {
    "status": "ok",
    "lat": 37.48447,
@@ -321,6 +1308,33 @@
    "precision": "dong",
    "display_name": "운서동, 공항신도시, 영종구, 인천광역시, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 영종구 중산동 1873-6": {
+   "status": "ok",
+   "lat": 37.49627,
+   "lng": 126.5583,
+   "precision": "dong",
+   "display_name": "중산동, 영종1동, 영종구, 인천광역시, 22390, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 옹진군 자월면 226": {
+   "status": "ok",
+   "lat": 37.253551,
+   "lng": 126.331389,
+   "precision": "address",
+   "display_name": "226, 자월동로, 자월면, 옹진군, 인천광역시, 23126, 대한민국",
+   "addresstype": "building"
+  },
+  "nominatim:전라남도 고흥군 동일면": {
+   "status": "ok",
+   "lat": 34.502275,
+   "lng": 127.467028,
+   "precision": "address",
+   "display_name": "동일면사무소, 8, 양화길, 동일면, 고흥군, 전남광주통합특별시, 59567, 대한민국",
+   "addresstype": "office"
+  },
+  "nominatim:전라남도 고흥군 동일면 803-2": {
+   "status": "miss"
   },
   "nominatim:전라남도 광양시 광양읍": {
    "status": "ok",
@@ -332,6 +1346,28 @@
   },
   "nominatim:전라남도 광양시 광양읍 89-5": {
    "status": "miss"
+  },
+  "nominatim:전라남도 순천시 해룡면": {
+   "status": "ok",
+   "lat": 34.913617,
+   "lng": 127.537706,
+   "precision": "address",
+   "display_name": "해룡면 행정복지센터, 1128-10, 해룡로, 해룡면, 순천시, 전남광주통합특별시, 58019, 대한민국",
+   "addresstype": "amenity"
+  },
+  "nominatim:전라남도 순천시 해룡면 691": {
+   "status": "miss"
+  },
+  "nominatim:전라남도 순천시 해룡면 694": {
+   "status": "miss"
+  },
+  "nominatim:전라남도 신안군 비금면 1176-1": {
+   "status": "ok",
+   "lat": 34.76407,
+   "lng": 125.94815,
+   "precision": "dong",
+   "display_name": "비금면, 신안군, 전남광주통합특별시, 대한민국",
+   "addresstype": "town"
   },
   "nominatim:전라남도 영광군": {
    "status": "ok",
@@ -347,6 +1383,39 @@
   "nominatim:전라남도 영광군 염산면 759-1": {
    "status": "miss"
   },
+  "nominatim:전라남도 장흥군 대덕읍": {
+   "status": "ok",
+   "lat": 34.499404,
+   "lng": 126.8883,
+   "precision": "address",
+   "display_name": "대덕읍 행정복지센터, 929, 대대로, 대덕읍, 장흥군, 전남광주통합특별시, 59363, 대한민국",
+   "addresstype": "office"
+  },
+  "nominatim:전라남도 장흥군 대덕읍 412-4": {
+   "status": "miss"
+  },
+  "nominatim:전라남도 진도군": {
+   "status": "ok",
+   "lat": 34.480713,
+   "lng": 126.270182,
+   "precision": "address",
+   "display_name": "진도군 무형유산전수관, 동외1길, 동외리, 진도읍, 진도군, 전남광주통합특별시, 58922, 대한민국",
+   "addresstype": "amenity"
+  },
+  "nominatim:전라남도 진도군 조도면": {
+   "status": "miss"
+  },
+  "nominatim:전라남도 진도군 조도면 3": {
+   "status": "miss"
+  },
+  "nominatim:전북특별자치도 군산시 경암동 609-11": {
+   "status": "ok",
+   "lat": 35.980185,
+   "lng": 126.731204,
+   "precision": "dong",
+   "display_name": "경암동, 군산시, 전북특별자치도, 54034, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:전북특별자치도 익산시 영등동 815": {
    "status": "ok",
    "lat": 35.958229,
@@ -361,6 +1430,22 @@
    "lng": 127.126752,
    "precision": "dong",
    "display_name": "송천동1가, 덕진구, 전주시, 전북특별자치도, 54837, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:전북특별자치도 전주시 덕진구 팔복동2가 137-15": {
+   "status": "ok",
+   "lat": 35.854432,
+   "lng": 127.09523,
+   "precision": "dong",
+   "display_name": "팔복동2가, 덕진구, 전주시, 전북특별자치도, 54845, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:전북특별자치도 전주시 완산구 중화산동1가 236": {
+   "status": "ok",
+   "lat": 35.81451,
+   "lng": 127.134157,
+   "precision": "dong",
+   "display_name": "중화산동1가, 중화산1동, 완산구, 전주시, 전북특별자치도, 54987, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:전북특별자치도 전주시 완산구 중화산동2가 707-8": {
@@ -379,12 +1464,68 @@
    "display_name": "봉개동, 제주시, 제주특별자치도, 63328, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:충청남도 당진시 석문면 2-43": {
+   "status": "ok",
+   "lat": 37.00826,
+   "lng": 126.53523,
+   "precision": "dong",
+   "display_name": "석문면, 당진시, 충청남도, 31703, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:충청남도 당진시 송악읍 1660-5": {
    "status": "ok",
    "lat": 36.91614,
    "lng": 126.73652,
    "precision": "dong",
    "display_name": "송악읍, 당진시, 충청남도, 31746, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 배방읍 1719": {
+   "status": "ok",
+   "lat": 36.76563,
+   "lng": 127.066255,
+   "precision": "dong",
+   "display_name": "배방읍, 아산시, 충청남도, 31487, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 음봉면 241-1": {
+   "status": "ok",
+   "lat": 36.85954,
+   "lng": 127.04955,
+   "precision": "dong",
+   "display_name": "음봉면, 아산시, 충청남도, 31413, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 음봉면 241-16": {
+   "status": "ok",
+   "lat": 36.85954,
+   "lng": 127.04955,
+   "precision": "dong",
+   "display_name": "음봉면, 아산시, 충청남도, 31413, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 음봉면 241-19": {
+   "status": "ok",
+   "lat": 36.85954,
+   "lng": 127.04955,
+   "precision": "dong",
+   "display_name": "음봉면, 아산시, 충청남도, 31413, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 음봉면 241-21": {
+   "status": "ok",
+   "lat": 36.85954,
+   "lng": 127.04955,
+   "precision": "dong",
+   "display_name": "음봉면, 아산시, 충청남도, 31413, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청남도 아산시 음봉면 241-3": {
+   "status": "ok",
+   "lat": 36.85954,
+   "lng": 127.04955,
+   "precision": "dong",
+   "display_name": "음봉면, 아산시, 충청남도, 31413, 대한민국",
    "addresstype": "town"
   },
   "nominatim:충청남도 천안시 동남구 성황동 8-27": {
@@ -403,6 +1544,14 @@
    "display_name": "입장면, 서북구, 천안시, 충청남도, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:충청남도 홍성군 금마면 52-2": {
+   "status": "ok",
+   "lat": 36.60964,
+   "lng": 126.72946,
+   "precision": "dong",
+   "display_name": "금마면, 홍성군, 충청남도, 32280, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:충청북도 음성군 대소읍 582-7": {
    "status": "ok",
    "lat": 36.961679,
@@ -410,6 +1559,25 @@
    "precision": "dong",
    "display_name": "대소읍, 음성군, 충청북도, 27675, 대한민국",
    "addresstype": "town"
+  },
+  "nominatim:충청북도 제천시 수산면 200-1": {
+   "status": "ok",
+   "lat": 36.943936,
+   "lng": 128.201795,
+   "precision": "dong",
+   "display_name": "수산면, 제천시, 충청북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청북도 청주시 서원구 남이면": {
+   "status": "ok",
+   "lat": 36.560663,
+   "lng": 127.433587,
+   "precision": "address",
+   "display_name": "남이면 행정복지센터, 7, 척산길, 서원구, 청주시, 충청북도, 28182, 대한민국",
+   "addresstype": "amenity"
+  },
+  "nominatim:충청북도 청주시 서원구 남이면 392-2": {
+   "status": "miss"
   },
   "nominatim:충청북도 청주시 청원구 내수읍": {
    "status": "ok",
@@ -421,6 +1589,14 @@
   },
   "nominatim:충청북도 청주시 청원구 내수읍 143-1": {
    "status": "miss"
+  },
+  "nominatim:충청북도 충주시 중앙탑면 656": {
+   "status": "ok",
+   "lat": 37.03194,
+   "lng": 127.853131,
+   "precision": "dong",
+   "display_name": "중앙탑면, 충주시, 충청북도, 27447, 대한민국",
+   "addresstype": "town"
   }
  }
 }

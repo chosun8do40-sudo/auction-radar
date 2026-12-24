@@ -46,11 +46,26 @@
     사진 URL 은 응답의 `potoUrlList`(썸네일 지정 `downloadImageKind=THNL_NM`)에서 그 지정을 떼어 원본 해상도로 받는다.
     상세 조회가 실패한 물건은 기존 `thumb` 만 유지하고 전체 수집은 계속한다.
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
+
+500건 · 증분 캐시 (2026-12-24 개편)
+  - 목록을 최대 `ONBID_MAX_PAGES`(14)페이지까지 훑어(페이지당 1000건) 지분(alcYn=Y)·상가/토지 등 비주거·마감·기간 밖·
+    가격 결측을 빼고, **과유찰(유찰 6회 이상 또는 최저가/감정가 30% 미만)을 선정 전에 먼저 제외**한다.
+  - 남은 알짜 주거용(아파트·오피스텔·빌라)에서 최대 `--max-items`(기본 500)건을 유형 쿼터(아파트 우선 최대 40%)와
+    시·도 라운드로빈으로 고른다(`--max-per-region` 기본 0 = 시·도 상한 없음).
+  - 각 물건에 `mdfcnDt`(온비드 수정일시 YYYYMMDDHHMMSS) · `updatedDate` · `isNewToday`(생성일 KST 기준 mdfcnDt[:8]==오늘)를
+    저장하고 `meta.counts.new_today` 에 오늘 기준 건수를 남긴다.
+  - **증분 캐시**: 기존 data/properties.json 과 같은 id(cltrMngNo+pbctCdtnNo)에 상세가 이미 채워져 있으면
+    getRlstDtlInf2 를 다시 부르지 않고 기존 상세 필드를 재사용한다(신규·상세실패 물건만 상세 API 조회).
+  - **실거래 캐시**(data/trades_cache.json): 국토부 실거래 월별 응답을 캐시해 지난 달은 확정치로 재사용하고 이번 달만 새로 조회한다.
+    한 시군구·월이 429/타임아웃 등으로 실패하면 그 항목만 건너뛰거나 기존 캐시 값을 유지하고 수집을 계속한다
+    (403 등 활용신청 전은 해당 유형만 건너뛴다).
+  - 지오코딩 캐시(data/geocode_cache.json)도 같은 방식으로 재사용하며 신규 질의만 Nominatim 1 req/sec 로 조회한다(50건마다 중간 저장).
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import json
 import os
@@ -76,11 +91,20 @@ ONBID_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2
 ONBID_PRPT_DIV_CDS = "0002,0003,0004,0005,0006,0007,0008,0010,0011,0013"  # 부동산 재산유형 전체(압류재산 0007 포함)
 ONBID_DSPS_MTHOD_CD = "0001"  # 매각
 ONBID_NUM_ROWS = 1000
-ONBID_MAX_PAGES = 3
+ONBID_MAX_PAGES = 14  # 목록 안전 상한(페이지당 1000건) — 과유찰 제외 후 500건을 넉넉히 확보(약 1.4만건 훑음)
 ONBID_BID_STATS = ("0001", "0002")  # 입찰준비중 / 입찰진행중 (0003 입찰마감 제외)
+# 과유찰(초저가) 선필터 기준 — 프런트의 '과유찰·초저가 물건 제외'와 같은 기준으로 선정 전에 먼저 거른다
+OVERFAIL_MAX_FAILS = 6       # 유찰 횟수가 이 값 이상이면 과유찰
+OVERFAIL_MIN_RATIO = 0.30    # 최저가/감정가가 이 값 미만이면 초저가(과유찰)
+DEFAULT_TRADES_CACHE = ROOT / "data" / "trades_cache.json"  # 국토부 실거래 월별 응답 캐시
 ONBID_PVCT_TRGT_YN = "N"  # 수의계약 불가 = 실제 입찰 대상
 ONBID_DETAIL_API_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
 DETAIL_FETCH_DELAY = 0.15  # 상세 조회 간격(초) — 초당 5~10회 이하 유지
+# 증분 캐시: 기존 data/properties.json 의 상세가 채워진 물건은 상세 API를 다시 부르지 않고 이 필드들을 재사용한다
+DETAIL_REUSE_FIELDS = (
+    "photos", "areas", "appraisals", "leases", "leaseCount", "rightsList",
+    "occupancy", "useNote", "specialNote", "detailFetched",
+)
 DETAIL_MAX_PHOTOS = 12
 DETAIL_MAX_APPRAISALS = 2
 DETAIL_MAX_RIGHTS = 10
@@ -381,6 +405,34 @@ def clean_float(v: Any) -> float | None:
 
 def kst_iso() -> str:
     return now_kst().replace(microsecond=0).isoformat()
+
+
+def clean_mdfcn_dt(v: Any) -> str | None:
+    """온비드 목록의 mdfcnDt(YYYYMMDDHHMMSS, 12자리면 초 00 보충) → 14자리 문자열 또는 None."""
+    s = re.sub(r"[^0-9]", "", str(v or ""))
+    if len(s) == 12:
+        s += "00"
+    s = s[:14]
+    return s if re.fullmatch(r"\d{14}", s) else None
+
+
+def mdfcn_iso(mdfcn: str | None) -> str | None:
+    """14자리 수정일시 → KST ISO 문자열(예: 2026-12-24T09:00:01+09:00)."""
+    if not mdfcn:
+        return None
+    try:
+        return dt.datetime.strptime(mdfcn, "%Y%m%d%H%M%S").replace(tzinfo=KST).isoformat()
+    except ValueError:
+        return None
+
+
+def today_kst_str(today: dt.date | None = None) -> str:
+    return (today or now_kst().date()).strftime("%Y%m%d")
+
+
+def is_overfail_values(fails: int, price_ratio: float | None) -> bool:
+    """과유찰·초저가 여부 — 프런트(calcMetrics)의 overFail 기준과 동일."""
+    return fails >= OVERFAIL_MAX_FAILS or (price_ratio is not None and price_ratio < OVERFAIL_MIN_RATIO)
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -712,6 +764,7 @@ def onbid_detail_request(
 def apply_detail_fields(rec: dict[str, Any], detail: dict[str, Any] | None) -> None:
     """물건 레코드에 상세 정보를 병합한다(기존 thumb·다른 필드는 그대로). detail 이 None 이면 빈 값으로만 채운다."""
     d = detail if isinstance(detail, dict) else {}
+    rec["detailFetched"] = detail is not None  # 상세 조회 성공 여부 — 다음 실행의 증분 캐시 판단용
     rec["photos"] = normalize_photos(d)
     rec["areas"] = normalize_areas(d)
     rec["appraisals"] = normalize_appraisals(d)
@@ -736,17 +789,53 @@ def apply_detail_fields(rec: dict[str, Any], detail: dict[str, Any] | None) -> N
         rec.pop("specialNote", None)
 
 
+def detail_cache_filled(rec: Any) -> bool:
+    """기존 data/properties.json 레코드의 상세가 채워져 재사용해도 되는지 판단.
+
+    - 새 레코드는 detailFetched 플래그로 성공 여부를 정확히 안다.
+    - 플래그가 없는 예전 레코드는 photos/areas/appraisals 중 ? 하나라도 있으면 상세 성공으로 본다
+      (실패한 물건은 apply_detail_fields 가 목록을 빈 배열로 덮어쓴다).
+    """
+    if not isinstance(rec, dict):
+        return False
+    if "detailFetched" in rec:
+        return rec.get("detailFetched") is True
+    return any(bool(rec.get(k)) for k in ("photos", "areas", "appraisals"))
+
+
+def reuse_detail_fields(rec: dict[str, Any], cached: dict[str, Any]) -> None:
+    """기존 상세 필드를 새 레코드에 그대로 복사한다(상세 API 재호출 생략)."""
+    for k in DETAIL_REUSE_FIELDS:
+        if k in cached:
+            rec[k] = copy.deepcopy(cached[k])
+    rec["detailFetched"] = True
+    for k, default in (("photos", []), ("areas", []), ("appraisals", []), ("leases", []), ("rightsList", [])):
+        if not isinstance(rec.get(k), list):
+            rec[k] = copy.deepcopy(default)
+    if rec.get("leaseCount") is None:
+        rec["leaseCount"] = len(rec["leases"])
+
+
 def fetch_details_for_items(
     items: list[dict[str, Any]],
     service_key: str,
     delay: float = DETAIL_FETCH_DELAY,
     fetcher: Any = None,
+    previous: dict[str, dict[str, Any]] | None = None,
+    on_progress: Any = None,
 ) -> dict[str, int]:
-    """각 물건의 물건상세를 조회해 병합. 한 건이 실패해도 전체 수집은 계속하고 통계를 돌려준다."""
+    """각 물건의 물건상세를 조회해 병합. 한 건이 실패해도 전체 수집은 계속하고 통계를 돌려준다.
+
+    증분 캐시: previous(기존 properties.json 의 id→레코드)에 같은 물건이 있고 상세가 이미 채워져 있으면
+    getRlstDtlInf2 를 다시 부르지 않고 기존 상세 필드(사진·면적·감정평가·임대차·권리)를 재사용한다.
+    """
     fetch_one = fetcher or onbid_detail_request
+    prev = previous if isinstance(previous, dict) else {}
     summary = {
         "detail_ok": 0,
         "detail_fail": 0,
+        "detail_cached": 0,
+        "detail_fetched": 0,
         "with_photos": 0,
         "photos_total": 0,
         "with_areas": 0,
@@ -757,20 +846,30 @@ def fetch_details_for_items(
     }
     total = len(items)
     for i, rec in enumerate(items):
-        case_no = str(rec.get("caseNo") or "").strip()
-        pbct = _pbct_cdtn_from_url(rec.get("sourceUrl"))
-        detail: dict[str, Any] | None = None
-        if case_no:
-            try:
-                detail = fetch_one(service_key, case_no, pbct)
-            except Exception as e:  # noqa: BLE001 — 한 건 실패가 전체 수집을 막지 않게 (기존 thumb 유지)
-                log(f"[detail] {case_no} 조회 실패({type(e).__name__}) — 기존 썸네일만 유지")
-                detail = None
-        apply_detail_fields(rec, detail)
-        if detail is not None:
-            summary["detail_ok"] += 1
+        cached = prev.get(str(rec.get("id") or ""))
+        reused = False
+        if cached is not None and detail_cache_filled(cached):
+            reuse_detail_fields(rec, cached)
+            summary["detail_cached"] += 1
+            reused = True
         else:
-            summary["detail_fail"] += 1
+            case_no = str(rec.get("caseNo") or "").strip()
+            pbct = _pbct_cdtn_from_url(rec.get("sourceUrl"))
+            detail: dict[str, Any] | None = None
+            if case_no:
+                try:
+                    detail = fetch_one(service_key, case_no, pbct)
+                except Exception as e:  # noqa: BLE001 — 한 건 실패가 전체 수집을 막지 않게 (기존 thumb 유지)
+                    log(f"[detail] {case_no} 조회 실패({type(e).__name__}) — 기존 썸네일만 유지")
+                    detail = None
+            apply_detail_fields(rec, detail)
+            summary["detail_fetched"] += 1
+            if detail is not None:
+                summary["detail_ok"] += 1
+            else:
+                summary["detail_fail"] += 1
+            if delay and i < total - 1:
+                time.sleep(delay)
         if rec.get("photos"):
             summary["with_photos"] += 1
             summary["photos_total"] += len(rec["photos"])
@@ -784,8 +883,9 @@ def fetch_details_for_items(
             summary["with_rights"] += 1
         if rec.get("occupancy"):
             summary["with_occupancy"] += 1
-        if delay and i < total - 1:
-            time.sleep(delay)
+        if on_progress and ((i + 1) % 50 == 0 or i + 1 == total):
+            tag = "캐시" if reused else ("성공" if rec.get("detailFetched") else "실패")
+            on_progress(i + 1, total, summary, tag)
     return summary
 
 
@@ -832,6 +932,83 @@ class Trade:
     area_sqm: float
     build_year: int | None
     deal_day: str = ""
+
+
+# ── 국토부 실거래 캐시 (data/trades_cache.json) ─────────────────────────────
+def load_trades_cache(path: Path = DEFAULT_TRADES_CACHE) -> dict[str, Any]:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"version": 1, "entries": {}}
+    if not isinstance(doc, dict) or not isinstance(doc.get("entries"), dict):
+        return {"version": 1, "entries": {}}
+    return doc
+
+
+def save_trades_cache(path: Path, cache: dict[str, Any]) -> None:
+    entries = cache.get("entries") or {}
+    doc = {
+        "version": 1,
+        "updated_at": kst_iso(),
+        "note": (
+            "국토교통부 실거래 월별 응답 캐시입니다. 인증키 값은 포함되지 않습니다. "
+            "지난 달은 확정치로 재사용하고 이번 달은 매번 새로 조회합니다."
+        ),
+        "entries": {k: entries[k] for k in sorted(entries)},
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def recent_trade_months(months: int) -> list[str]:
+    """최근 months 개월 YYYYMM 목록(최신 달이 맨 앞)."""
+    now = now_kst()
+    out: list[str] = []
+    y, m = now.year, now.month
+    for _ in range(max(1, months)):
+        out.append(f"{y:04d}{m:02d}")
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    return out
+
+
+def prune_trades_cache(cache: dict[str, Any], months: int) -> int:
+    """조회 창(최근 months 개월) 밖의 캐시 항목을 정리한다(파일 크기 누적 방지)."""
+    entries = cache.get("entries")
+    if not isinstance(entries, dict):
+        return 0
+    keep = set(recent_trade_months(months))
+    removed = [k for k in entries if str(k).split(":")[-1] not in keep]
+    for k in removed:
+        entries.pop(k, None)
+    return len(removed)
+
+
+def trade_row(t: Trade) -> list[Any]:
+    return [t.apt_name, t.amount_man, round(float(t.area_sqm), 3), t.build_year]
+
+
+def trade_from_row(lawd: str, ymd: str, row: Any) -> Trade | None:
+    if not isinstance(row, (list, tuple)) or len(row) < 3:
+        return None
+    name = str(row[0] or "").strip()
+    amount = clean_int(row[1])
+    area = clean_float(row[2])
+    if not name or amount is None or not area:
+        return None
+    return Trade(
+        lawd_cd=lawd, deal_ymd=ymd, apt_name=name, umd_name="",
+        amount_man=amount, area_sqm=area, build_year=(clean_int(row[3]) if len(row) > 3 else None),
+    )
+
+
+def _trades_from_cache_rows(lawd: str, ymd: str, rows: Any) -> list[Trade]:
+    if not isinstance(rows, list):
+        return []
+    return [t for t in (trade_from_row(lawd, ymd, r) for r in rows) if t is not None]
 
 
 def _find_text(parent: ET.Element, tag: str) -> str:
@@ -965,37 +1142,73 @@ def fetch_molit(
     name_tag: str = "aptNm",
     urls: tuple[str, ...] = MOLIT_URLS,
     kind: str = "아파트",
+    cache: dict[str, Any] | None = None,
+    refresh_cache: bool = False,
+    reuse_current_cache: bool = False,
+    cache_path: Path | None = None,
+    cache_dirty: list[bool] | None = None,
+    stats: dict[str, int] | None = None,
 ) -> list[Trade]:
     """지정한 시군구(법정동코드 앞 5자리)의 최근 months 개월 실거래를 수집.
 
     kind: '아파트' | '오피스텔' | '빌라' — 유형별로 알맞은 엔드포인트·단지명 태그를 쓴다.
-    해당 서비스가 활용신청 전이면(403 등) MolitServiceUnavailable 을 던진다.
+    - cache(data/trades_cache.json)가 있으면 지난 달은 확정치로 캐시를 재사용하고 이번 달만 새로 조회한다.
+    - 해당 서비스가 활용신청 전이면(403 등) MolitServiceUnavailable 을 던져 그 유형만 건너뛰게 한다.
+    - 그 밖의 일시 오류(429·타임아웃 등)는 그 시군구·월만 건너뛰고, 캐시 값이 있으면 유지한 뒤 계속한다.
     """
-    now = now_kst()
-    ymds: list[str] = []
-    y, m = now.year, now.month
-    for _ in range(months):
-        ymds.append(f"{y:04d}{m:02d}")
-        m -= 1
-        if m == 0:
-            y, m = y - 1, 12
+    ymds = recent_trade_months(months)
+    current_ymd = ymds[0]
+    entries = cache.setdefault("entries", {}) if isinstance(cache, dict) else None
+    st = stats if stats is not None else {}
 
     trades: list[Trade] = []
     for lawd in sorted(set(c for c in lawd_codes if c and len(c) == 5 and c.isdigit())):
         for ymd in ymds:
+            key = f"{kind}:{lawd}:{ymd}"
+            cached = entries.get(key) if entries is not None else None
+            cached_rows = cached.get("trades") if isinstance(cached, dict) else None
+            # 이번 달은 집계가 계속 갱신되므로 매번 새로 조회하고, 지난 달은 확정치로 캐시를 재사용한다
+            # (reuse_current_cache=True 는 중단 후 이어서 실행할 때 이번 달 캐시까지 재사용하는 용도)
+            current_ok = (ymd != current_ymd) or reuse_current_cache
+            if cached_rows is not None and not refresh_cache and current_ok:
+                got_cached = _trades_from_cache_rows(lawd, ymd, cached_rows)
+                trades.extend(got_cached)
+                st["cache_hits"] = st.get("cache_hits", 0) + 1
+                log(f"[molit] {kind} lawd={lawd} ymd={ymd} 캐시 {len(got_cached)}건")
+                continue
             time.sleep(0.15)
-            text, total = _molit_request(service_key, lawd, ymd, 1, name_tag=name_tag, urls=urls, kind=kind)
-            got = parse_molit_xml(text, name_tag)
+            try:
+                text, total = _molit_request(service_key, lawd, ymd, 1, name_tag=name_tag, urls=urls, kind=kind)
+                got = parse_molit_xml(text, name_tag)
+                page = 2
+                while total > len(got) and page <= MOLIT_MAX_PAGES:
+                    text, _ = _molit_request(service_key, lawd, ymd, page, name_tag=name_tag, urls=urls, kind=kind)
+                    more = parse_molit_xml(text, name_tag)
+                    if not more:
+                        break
+                    got.extend(more)
+                    page += 1
+            except MolitServiceUnavailable:
+                raise  # 활용신청 전·권한 없음 → 유형 전체 건너뛰기(main 에서 처리)
+            except Exception as e:  # noqa: BLE001 — 한 시군구·월의 실패가 전체 수집을 막지 않게
+                st["failed"] = st.get("failed", 0) + 1
+                log(f"[molit] {kind} lawd={lawd} ymd={ymd} 조회 실패({type(e).__name__}) — 이 항목은 건너뜀")
+                if cached_rows is not None:
+                    got_cached = _trades_from_cache_rows(lawd, ymd, cached_rows)
+                    trades.extend(got_cached)
+                    st["stale_cache_used"] = st.get("stale_cache_used", 0) + 1
+                    log(f"[molit] {kind} lawd={lawd} ymd={ymd} 기존 캐시 값 {len(got_cached)}건 유지")
+                time.sleep(1.0)
+                continue
             trades.extend(got)
-            page = 2
-            while total > len(got) and page <= MOLIT_MAX_PAGES:
-                text, _ = _molit_request(service_key, lawd, ymd, page, name_tag=name_tag, urls=urls, kind=kind)
-                more = parse_molit_xml(text, name_tag)
-                if not more:
-                    break
-                got.extend(more)
-                trades.extend(more)
-                page += 1
+            st["fetched"] = st.get("fetched", 0) + 1
+            if entries is not None:
+                entries[key] = {"trades": [trade_row(t) for t in got], "fetched_at": kst_iso()}
+                if cache_dirty is not None:
+                    cache_dirty[0] = True
+                # 장시간 실행이 중단돼도 진행분을 잃지 않게 8건마다 캐시를 중간 저장한다
+                if cache_path is not None and st.get("fetched", 0) % 8 == 0:
+                    save_trades_cache(cache_path, cache)
             log(f"[molit] {kind} lawd={lawd} ymd={ymd} 건수={len(got)}")
     return trades
 
@@ -1310,6 +1523,7 @@ def geocode_items(
     provider: str | None = None,
     refresh: bool = False,
     save: bool = True,
+    on_progress: Any = None,
 ) -> dict[str, Any]:
     """items 를 제자리에서 지오코딩하고 요약(counts)을 돌려준다."""
     provider = provider or detect_geocode_provider()
@@ -1318,14 +1532,20 @@ def geocode_items(
     dirty = [False]
     breakdown = {k: 0 for k in ("address", "dong", "sigungu", "province")}
     geocoded = 0
-    for it in items:
+    total = len(items)
+    for i, it in enumerate(items):
         res = geocode_item(it, cache, provider, refresh=refresh, dirty=dirty)
         if res is None:
             it["lat"], it["lng"], it["coordBasis"] = None, None, None
-            continue
-        it["lat"], it["lng"], it["coordBasis"] = res["lat"], res["lng"], res["coordBasis"]
-        geocoded += 1
-        breakdown[res["coordBasis"]] = breakdown.get(res["coordBasis"], 0) + 1
+        else:
+            it["lat"], it["lng"], it["coordBasis"] = res["lat"], res["lng"], res["coordBasis"]
+            geocoded += 1
+            breakdown[res["coordBasis"]] = breakdown.get(res["coordBasis"], 0) + 1
+        if on_progress and ((i + 1) % 50 == 0 or i + 1 == total):
+            on_progress(i + 1, total, geocoded, len(cache["entries"]) - before)
+        # 장시간 지오코딩 중단에 대비해 50건마다 중간 저장한다
+        if save and dirty[0] and ((i + 1) % 50 == 0 or i + 1 == total):
+            save_geocode_cache(cache_path, cache)
     if save and dirty[0]:
         save_geocode_cache(cache_path, cache)
     return {
@@ -1431,6 +1651,7 @@ class OnbidNorm:
     mcls_nm: str = ""
     scls_nm: str = ""
     stat_cd: str = ""
+    mdfcn_dt: str | None = None  # 온비드 수정일시 YYYYMMDDHHMMSS
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -1453,7 +1674,13 @@ def normalize_onbid(raw: dict[str, Any]) -> OnbidNorm | None:
     min_won = clean_int(raw.get("lowstBidPrcIndctCont"))
     appraisal_man = int(round(apsl_won / 10000)) if apsl_won else None
     min_bid_man = int(round(min_won / 10000)) if min_won else None
-    price_ratio = (min_won / apsl_won) if (min_won and apsl_won) else None
+    # 최저가/감정가 비율은 화면·과유찰 판정에 쓰는 만원 단위 정수(minBid/appraisal) 기준으로 맞춘다
+    if min_bid_man and appraisal_man:
+        price_ratio = min_bid_man / appraisal_man
+    elif min_won and apsl_won:
+        price_ratio = min_won / apsl_won
+    else:
+        price_ratio = None
 
     ids = {k: str(raw.get(k) or "").strip() for k in ("onbidCltrno", "onbidPbancNo", "pbctNo", "pbctCdtnNo")}
     source_url = ONBID_DETAIL_URL.format(**ids) if all(ids.values()) else None
@@ -1479,6 +1706,7 @@ def normalize_onbid(raw: dict[str, Any]) -> OnbidNorm | None:
         mcls_nm=cls_mcls,
         scls_nm=cls_scls,
         stat_cd=str(raw.get("pbctStatCd") or "").strip(),
+        mdfcn_dt=clean_mdfcn_dt(raw.get("mdfcnDt")),
         raw=raw,
     )
 
@@ -1605,6 +1833,7 @@ def build_record(
 
     note = f"온비드 공매 · {_ratio_note(ob)} · 유찰 {ob.fails}회 · {tail} · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요"
 
+    is_new_today = bool(ob.mdfcn_dt and ob.mdfcn_dt[:8] == today_kst_str(today))
     return {
         "id": ob.id,
         "region": ob.region,
@@ -1613,6 +1842,9 @@ def build_record(
         "title": ob.title,
         "addr": ob.addr,
         "type": ob.type,
+        "mdfcnDt": ob.mdfcn_dt,          # 온비드 공고 수정일시(YYYYMMDDHHMMSS) — '오늘 신규·갱신' 판단 기준
+        "updatedDate": mdfcn_iso(ob.mdfcn_dt),
+        "isNewToday": is_new_today,       # 생성 시점(오늘 KST) 기준 mdfcnDt[:8] == 오늘
         "lat": None,  # 온비드 목록 API는 좌표 미제공 → 지오코딩 모듈이 채운다
         "lng": None,
         "coordBasis": None,  # address / dong / sigungu / province (지오코딩 해석 기준)
@@ -1637,8 +1869,40 @@ def build_record(
     }, ""
 
 
-# 유형별 채택 상한(아파트 우선) — 총 상한은 max_items 로 다시 제한
-TYPE_QUOTAS = (("아파트", 24), ("오피스텔", 18), ("빌라", 18))
+# 유형별 채택 배분 — 아파트 우선(최대 40%), 나머지는 가용 물건 수 비율대로
+TYPE_QUOTA_APT_SHARE = 0.40
+RESIDENTIAL_TYPE_ORDER = ("아파트", "오피스텔", "빌라")
+
+
+def default_type_quotas(max_items: int, avail: dict[str, int]) -> dict[str, int]:
+    """총 상한을 유형별로 배분한다. 아파트를 우선(최대 40%)하되 가용 물건이 부족하면 남는 몫을 나눈다."""
+    av = {t: max(0, int(avail.get(t, 0))) for t in RESIDENTIAL_TYPE_ORDER}
+    if max_items <= 0:
+        return dict(av)
+    apt_goal = min(av["아파트"], int(round(max_items * TYPE_QUOTA_APT_SHARE)))
+    rest = max(0, max_items - apt_goal)
+    others = [t for t in RESIDENTIAL_TYPE_ORDER if t != "아파트"]
+    other_avail = sum(av[t] for t in others)
+    quotas = {"아파트": apt_goal}
+    if rest <= 0 or other_avail <= 0:
+        for t in others:
+            quotas[t] = 0
+        return quotas
+    for t in others:
+        quotas[t] = min(av[t], int(round(rest * av[t] / other_avail)))
+    # 반올림 오차는 가용 물건이 더 많은 유형에서 흡수한다
+    order = sorted(others, key=lambda t: (-av[t], t))
+    for t in order:
+        if sum(quotas.values()) >= max_items:
+            break
+        if av[t] > quotas[t]:
+            quotas[t] += 1
+    for t in order:
+        if sum(quotas.values()) <= max_items:
+            break
+        if quotas[t] > 0:
+            quotas[t] -= 1
+    return quotas
 
 
 def pick_candidates(
@@ -1646,47 +1910,81 @@ def pick_candidates(
     today: dt.date,
     max_items: int,
     max_per_region: int,
+    stats: dict[str, Any] | None = None,
+    type_quotas: dict[str, int] | None = None,
 ) -> list[tuple[OnbidNorm, dict[str, Any]]]:
     """시세 조회 전에 물건 후보를 추린다.
 
-    - 지분물건(alcYn=Y)·마감·기간 밖·가격 결측은 제외.
-    - 유형 쿼터(아파트 우선) 안에서 감정가 대비 최저가율이 낮은 순으로,
-      시·도를 번갈아 가며(라운드로빈) 뽑아 전국 분산을 확보한다.
+    - 지분물건(alcYn=Y)·마감·기간 밖·가격 결측·상가/토지 등 비주거(아파트·오피스텔·빌라 외)는 제외.
+    - 과유찰(유찰 6회 이상 또는 최저가/감정가 30% 미만)은 선정 전에 먼저 제외한다.
+    - 유형 쿼터 안에서 감정가 대비 최저가율이 낮은 순으로 시·도를 번갈아 가며(라운드로빈) 뽑아
+      전국 분산을 확보한다. max_per_region=0 이면 시·도별 상한 없음(라운드로빈 분산은 유지).
     """
+    st: dict[str, Any] = stats if stats is not None else {}
+    for k in (
+        "skipped_equity", "skipped_not_residential", "skipped_closed_stat", "skipped_no_price",
+        "skipped_period", "skipped_overfail",
+    ):
+        st.setdefault(k, 0)
+
     def dday_of(ob: OnbidNorm) -> int | None:
         if ob.bid_end is None:
             return None
         d = (ob.bid_end.date() - today).days
         return d if 0 <= d <= 60 else None
 
-    eligible: dict[str, dict[str, list[tuple[float, int, OnbidNorm, dict[str, Any]]]]] = {}
+    # (정렬키, 물건, 원본) — 정렬키: (오늘 갱신 우선, 최저가/감정가 비율 낮은 순, 매각기일 임박 순)
+    eligible: dict[str, dict[str, list[tuple[tuple[int, float, int], OnbidNorm, dict[str, Any]]]]] = {}
+    today_str = today_kst_str(today)
     for raw in raws:
         if str(raw.get("alcYn") or "").strip().upper() == "Y":  # 지분물건 제외
+            st["skipped_equity"] += 1
             continue
         ob = normalize_onbid(raw)
         if ob is None:
             continue
         if ob.stat_cd and ob.stat_cd not in ONBID_BID_STATS:
+            st["skipped_closed_stat"] += 1
             continue
-        if not (ob.type in RESIDENTIAL_TYPES or "주거용" in ob.mcls_nm):
+        if ob.type not in RESIDENTIAL_TYPES:  # 아파트·오피스텔·빌라만 채택(상가·토지·기타 주거용 제외)
+            st["skipped_not_residential"] += 1
             continue
         if ob.appraisal_man is None or ob.min_bid_man is None:
+            st["skipped_no_price"] += 1
             continue
         d = dday_of(ob)
         if d is None:
+            st["skipped_period"] += 1
+            continue
+        if is_overfail_values(ob.fails, ob.price_ratio):  # 과유찰·초저가 선필터
+            st["skipped_overfail"] += 1
             continue
         ratio = ob.price_ratio if ob.price_ratio is not None else 1.0
-        eligible.setdefault(ob.type, {}).setdefault(ob.region or "기타", []).append((ratio, -d, ob, raw))
+        fresh = 0 if (ob.mdfcn_dt and ob.mdfcn_dt[:8] == today_str) else 1  # 오늘 신규·갱신은 같은 구역 안에서 먼저
+        eligible.setdefault(ob.type, {}).setdefault(ob.region or "기타", []).append(((fresh, ratio, -d), ob, raw))
+
+    avail = {t: sum(len(lst) for lst in eligible.get(t, {}).values()) for t in RESIDENTIAL_TYPE_ORDER}
+    st["eligible_residential"] = sum(avail.values())
+    st["eligible_by_type"] = dict(avail)
+    quotas = default_type_quotas(max_items, avail) if type_quotas is None else dict(type_quotas)
+    st["quotas"] = quotas
 
     picked: list[tuple[OnbidNorm, dict[str, Any]]] = []
     region_counts: dict[str, int] = {}
-    for tname, quota in TYPE_QUOTAS:
+
+    def region_allowed(reg: str) -> bool:
+        return not (max_per_region and region_counts.get(reg, 0) >= max_per_region)
+
+    for tname in RESIDENTIAL_TYPE_ORDER:
         if len(picked) >= max_items:
             break
+        quota = int(quotas.get(tname, 0))
+        if quota <= 0:
+            continue
         groups = eligible.get(tname, {})
         for lst in groups.values():
-            lst.sort(key=lambda t: (t[0], t[1]))
-        order = sorted(groups.keys(), key=lambda r: groups[r][0][0] if groups[r] else 9)
+            lst.sort(key=lambda t: t[0])
+        order = sorted(groups.keys(), key=lambda r: groups[r][0][0] if groups[r] else (9, 9.0, 9))
         taken_for_type = 0
         while taken_for_type < quota and len(picked) < max_items and order:
             progressed = False
@@ -1695,10 +1993,10 @@ def pick_candidates(
                 if not lst:
                     order.remove(reg)
                     continue
-                if max_per_region and region_counts.get(reg, 0) >= max_per_region:
+                if not region_allowed(reg):
                     order.remove(reg)
                     continue
-                ratio, _nd, ob, raw = lst.pop(0)
+                _key, ob, raw = lst.pop(0)
                 region_counts[reg] = region_counts.get(reg, 0) + 1
                 picked.append((ob, raw))
                 taken_for_type += 1
@@ -1707,6 +2005,36 @@ def pick_candidates(
                     break
             if not progressed:
                 break
+
+    # 쿼터가 모자라거나(가용 부족) 총 상한에 못 미치면 남은 후보에서 시·도 라운드로빈으로 채운다
+    if len(picked) < max_items:
+        leftovers: dict[str, list[tuple[tuple[int, float, int], OnbidNorm, dict[str, Any]]]] = {}
+        for tname in RESIDENTIAL_TYPE_ORDER:
+            for reg, lst in eligible.get(tname, {}).items():
+                leftovers.setdefault(reg, []).extend(lst)
+        for lst in leftovers.values():
+            lst.sort(key=lambda t: t[0])
+        order = sorted(leftovers.keys(), key=lambda r: leftovers[r][0][0] if leftovers[r] else (9, 9.0, 9))
+        while len(picked) < max_items and order:
+            progressed = False
+            for reg in list(order):
+                lst = leftovers[reg]
+                if not lst:
+                    order.remove(reg)
+                    continue
+                if not region_allowed(reg):
+                    order.remove(reg)
+                    continue
+                _key, ob, raw = lst.pop(0)
+                region_counts[reg] = region_counts.get(reg, 0) + 1
+                picked.append((ob, raw))
+                progressed = True
+                if len(picked) >= max_items:
+                    break
+            if not progressed:
+                break
+    st["picked"] = len(picked)
+    st["region_counts"] = dict(region_counts)
     return picked
 
 
@@ -1747,6 +2075,8 @@ def assemble(
         "trades_villa": len(trades_by_type.get("빌라", [])),
         "with_thumb": 0,
         "emitted": 0,
+        "new_today": 0,
+        "mdfcn_missing": 0,
     }
     records: list[dict[str, Any]] = []
     for raw in onbid_raws:
@@ -1795,6 +2125,8 @@ def assemble(
             break
     counts["emitted"] = len(picked)
     counts["regions"] = len(region_counts)
+    counts["new_today"] = sum(1 for r in picked if r.get("isNewToday"))
+    counts["mdfcn_missing"] = sum(1 for r in picked if not r.get("mdfcnDt"))
     return picked, counts
 
 
@@ -2368,6 +2700,118 @@ def self_test() -> int:
     finally:
         globals()["http_get_status"] = real_status
 
+    # 8) mdfcnDt(오늘 신규)·과유찰 선필터·증분 상세 캐시·실거래 캐시
+    today_str = today_kst_str(today)
+    assert clean_mdfcn_dt("20261224090001") == "20261224090001"
+    assert clean_mdfcn_dt("202612240900") == "20261224090000"  # 12자리 → 초 00 보충
+    assert clean_mdfcn_dt("") is None and clean_mdfcn_dt("-") is None and clean_mdfcn_dt("abc") is None
+    assert mdfcn_iso("20261224090001") == "2026-12-24T09:00:01+09:00" and mdfcn_iso(None) is None
+    assert is_overfail_values(6, 0.9) and is_overfail_values(0, 0.299)
+    assert not is_overfail_values(5, 0.30) and not is_overfail_values(2, None)
+
+    base0 = onbid_items(payload)[0]
+    ok_raw = dict(base0, cltrMngNo="2026-0100-000009", pbctCdtnNo="9000001", usbdNft="5",
+                  lowstBidPrcIndctCont="156000000", mdfcnDt=today_str + "083000")  # 30%·유찰 5회 → 통과
+    over_fails = dict(ok_raw, cltrMngNo="2026-0100-000010", pbctCdtnNo="9000002", usbdNft="6")
+    over_low = dict(ok_raw, cltrMngNo="2026-0100-000011", pbctCdtnNo="9000003", usbdNft="0",
+                    lowstBidPrcIndctCont="155000000")  # 155/520 < 0.30
+    not_res = dict(base0, cltrMngNo="2026-0100-000012", pbctCdtnNo="9000004", cltrUsgSclsCtgrNm="근린생활시설",
+                   cltrUsgMclsCtgrNm="상가용및업무용건물", onbidCltrNm="서울특별시 종로구 상가 101호")
+    pk_stats: dict[str, Any] = {}
+    pk = pick_candidates([ok_raw, over_fails, over_low, not_res], today, max_items=10, max_per_region=0, stats=pk_stats)
+    assert [ob.case_no for ob, _ in pk] == ["2026-0100-000009"], pk
+    assert pk_stats["skipped_overfail"] == 2 and pk_stats["skipped_not_residential"] == 1, pk_stats
+    pk_items, pk_counts = assemble([r for _, r in pk], [], months=2, max_items=10, today=today, molit_linked=False, max_per_region=0)
+    assert pk_counts["new_today"] == 1 and pk_counts["mdfcn_missing"] == 0 and pk_counts["emitted"] == 1, pk_counts
+    pk0 = pk_items[0]
+    assert pk0["mdfcnDt"] == today_str + "083000" and pk0["isNewToday"] is True, pk0
+    assert pk0["updatedDate"] == mdfcn_iso(today_str + "083000") and pk0["updatedDate"].endswith("+09:00"), pk0
+    old_items, old_counts = assemble([dict(ok_raw, cltrMngNo="2026-0100-000013", pbctCdtnNo="9000005", mdfcnDt="20250101090000")], [], months=2, max_items=10, today=today, molit_linked=False, max_per_region=0)
+    assert old_counts["new_today"] == 0 and old_items[0]["isNewToday"] is False, old_counts
+    assert old_items[0]["updatedDate"] == "2025-01-01T09:00:00+09:00", old_items[0]
+
+    # 증분 상세 캐시: 이미 상세가 채워진 물건은 fetcher 호출 없이 기존 상세 필드를 재사용한다
+    cached_rec = dict(pk0)
+    cached_rec.update({"photos": photos, "areas": areas, "appraisals": ap, "leases": le,
+                       "leaseCount": len(le), "rightsList": rg, "detailFetched": True})
+    prev_map = {cached_rec["id"]: cached_rec}
+    inc_calls: list[str] = []
+
+    def counting_fetch(service_key: str, case_no: str, pbct: str | None = None):
+        inc_calls.append(case_no)
+        return detail
+
+    fresh = [dict(pk0), dict(old_items[0])]
+    c_sum = fetch_details_for_items(fresh, "TESTKEY", delay=0, fetcher=counting_fetch, previous=prev_map)
+    assert c_sum["detail_cached"] == 1 and c_sum["detail_fetched"] == 1 and c_sum["detail_ok"] == 1, c_sum
+    assert inc_calls == [old_items[0]["caseNo"]], inc_calls
+    assert fresh[0]["photos"] == photos and fresh[0]["leaseCount"] == 2 and fresh[0]["areas"] == areas, fresh[0]
+    assert fresh[1]["photos"] == photos and fresh[1]["detailFetched"] is True, fresh[1]
+    # 플래그 없는 예전 레코드: photos/areas/appraisals 중 하나라도 있으면 재사용, 실패(빈 배열)만 있으면 다시 조회
+    legacy_ok = {"id": fresh[0]["id"], "photos": photos, "areas": areas, "appraisals": ap, "leases": [], "rightsList": []}
+    legacy_fail = {"id": fresh[1]["id"], "photos": [], "areas": [], "appraisals": [], "leases": [], "rightsList": []}
+    assert detail_cache_filled(legacy_ok) and not detail_cache_filled(legacy_fail) and not detail_cache_filled(None)
+    inc_calls.clear()
+    fresh2 = [dict(pk0), dict(old_items[0])]
+    c_sum2 = fetch_details_for_items(
+        fresh2, "TESTKEY", delay=0, fetcher=counting_fetch,
+        previous={fresh2[0]["id"]: legacy_ok, fresh2[1]["id"]: legacy_fail},
+    )
+    assert c_sum2["detail_cached"] == 1 and c_sum2["detail_fetched"] == 1 and inc_calls == [old_items[0]["caseNo"]], (c_sum2, inc_calls)
+
+    # 실거래 캐시: 지난 달은 캐시 재사용, 이번 달은 매번 새로 조회, 일시 오류는 그 시군구·월만 건너뛰되 캐시 값 유지
+    ymds_test = recent_trade_months(3)
+    assert len(ymds_test) == 3 and ymds_test[0] == now_kst().strftime("%Y%m"), ymds_test
+    t_rows = [trade_row(t) for t in trades]
+    assert trade_from_row("41131", "202611", t_rows[0]).apt_name == trades[0].apt_name
+    assert trade_from_row("41131", "202611", ["", 1, 2]) is None
+    tcache: dict[str, Any] = {"version": 1, "entries": {}}
+    t_calls: list[tuple[str, str, str, int]] = []
+    two_trade_xml = FIXTURE_MOLIT_XML.replace("<totalCount>3</totalCount>", "<totalCount>2</totalCount>")
+    real_molit_req = globals()["_molit_request"]
+
+    def fake_molit_request(service_key, lawd, ymd, page, name_tag="aptNm", urls=MOLIT_URLS, kind="아파트"):
+        t_calls.append((kind, lawd, ymd, page))
+        return two_trade_xml, 2
+
+    globals()["_molit_request"] = fake_molit_request
+    try:
+        dirty = [False]
+        ts1: dict[str, int] = {}
+        g1 = fetch_molit("K", ["41131"], 3, cache=tcache, cache_dirty=dirty, stats=ts1)
+        assert len(g1) == 6 and ts1.get("fetched") == 3 and ts1.get("cache_hits", 0) == 0 and dirty[0], (len(g1), ts1)
+        assert len(t_calls) == 3 and len(tcache["entries"]) == 3, (t_calls, tcache["entries"].keys())
+        dirty[0] = False
+        ts2: dict[str, int] = {}
+        g2 = fetch_molit("K", ["41131"], 3, cache=tcache, cache_dirty=dirty, stats=ts2)
+        assert len(g2) == 6 and ts2["cache_hits"] == 2 and ts2["fetched"] == 1, ts2
+        assert len(t_calls) == 4 and t_calls[-1][2] == ymds_test[0], t_calls
+
+        def flaky_molit_request(service_key, lawd, ymd, page, name_tag="aptNm", urls=MOLIT_URLS, kind="아파트"):
+            raise RuntimeError("국토부 API HTTP 429")
+
+        globals()["_molit_request"] = flaky_molit_request
+        ts3: dict[str, int] = {}
+        g3 = fetch_molit("K", ["41131"], 3, cache=tcache, stats=ts3)
+        # 지난 달 2개는 캐시에서 오고, 이번 달 1건이 실패 → 캐시 값(1건분) 유지
+        assert ts3["failed"] == 1 and ts3["stale_cache_used"] == 1 and ts3["cache_hits"] == 2 and len(g3) == 6, (ts3, len(g3))
+        # 캐시가 없는 시군구는 실패해도 빈 값으로 계속 진행한다
+        globals()["_molit_request"] = fake_molit_request
+        globals()["_molit_request"] = flaky_molit_request
+        ts4: dict[str, int] = {}
+        g4 = fetch_molit("K", ["99999"], 3, cache=tcache, stats=ts4)
+        assert g4 == [] and ts4["failed"] == 3 and ts4.get("stale_cache_used", 0) == 0, ts4
+    finally:
+        globals()["_molit_request"] = real_molit_req
+    tcache["entries"]["아파트:41131:202001"] = {"trades": []}
+    assert prune_trades_cache(tcache, 3) == 1 and "아파트:41131:202001" not in tcache["entries"]
+    with tempfile.TemporaryDirectory() as td:
+        tp = Path(td) / "trades_cache.json"
+        save_trades_cache(tp, tcache)
+        loaded_tc = load_trades_cache(tp)
+        assert set(loaded_tc["entries"].keys()) == set(tcache["entries"].keys()) and loaded_tc["version"] == 1
+        assert "serviceKey" not in tp.read_text(encoding="utf-8")
+
     print("[self-test] OK — 키 인코딩·파서·정규화·실거래 3종 매칭·HTTP 재시도·온비드 단독 모드·지오코딩 검증 통과")
     print(json.dumps(apt, ensure_ascii=False, indent=2))
     return 0
@@ -2448,15 +2892,38 @@ def detail_only(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_previous_items(path: Path) -> dict[str, dict[str, Any]]:
+    """기존 data/properties.json 의 id→레코드 맵(증분 캐시 재사용용). 없거나 깨졌으면 빈 맵."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    items = doc.get("items") if isinstance(doc, dict) else None
+    if not isinstance(items, list):
+        return {}
+    return {str(it.get("id")): it for it in items if isinstance(it, dict) and it.get("id")}
+
+
+PICK_STAT_KEYS = (
+    "skipped_equity", "skipped_not_residential", "skipped_closed_stat", "skipped_no_price",
+    "skipped_period", "skipped_overfail", "eligible_residential",
+)
+
+
 def main(argv: list[str] | None = None) -> int:
+    started = time.monotonic()
     ap = argparse.ArgumentParser(description="온비드 공매 (+ 국토부 아파트 실거래가) → data/properties.json")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="출력 경로 (기본 data/properties.json)")
     ap.add_argument("--months", type=int, default=3, help="국토부 실거래 조회 개월 수 (기본 3)")
-    ap.add_argument("--max-items", type=int, default=60, help="출력 최대 물건 수 (기본 60)")
-    ap.add_argument("--max-per-region", type=int, default=8, help="시·도별 최대 물건 수 (기본 8)")
-    ap.add_argument("--onbid-pages", type=int, default=14, help="온비드 목록 페이지 수(페이지당 1000건, 기본 14)")
+    ap.add_argument("--max-items", type=int, default=500, help="출력 최대 물건 수 (기본 500)")
+    ap.add_argument("--max-per-region", type=int, default=0, help="시·도별 최대 물건 수 (기본 0 = 상한 없음, 시·도 라운드로빈 분산)")
+    ap.add_argument("--onbid-pages", type=int, default=ONBID_MAX_PAGES, help=f"온비드 목록 페이지 수(페이지당 1000건, 기본 {ONBID_MAX_PAGES})")
     ap.add_argument("--onbid-raw-json", type=Path, default=None, help="(개발용) 이미 받아 둔 온비드 원본 JSON 파일 재사용")
     ap.add_argument("--geocode-cache", type=Path, default=DEFAULT_GEOCODE_CACHE, help="지오코딩 캐시 파일 (기본 data/geocode_cache.json)")
+    ap.add_argument("--trades-cache", type=Path, default=DEFAULT_TRADES_CACHE, help="국토부 실거래 월별 캐시 파일 (기본 data/trades_cache.json)")
+    ap.add_argument("--refresh-trades", action="store_true", help="실거래 캐시를 무시하고 지난 달까지 다시 조회")
+    ap.add_argument("--reuse-trades-cache", action="store_true", help="(중단 후 이어서 실행용) 이번 달 포함 캐시가 있으면 실거래를 다시 조회하지 않음")
+    ap.add_argument("--checkpoint", action="store_true", help="(중단 후 이어서 실행용) 상세·지오코딩 50건마다 --out 에 중간 저장")
     ap.add_argument("--geocode-only", action="store_true", help="기존 --out 파일의 좌표만 지오코딩해 보강(온비드·국토부 재수집 없음)")
     ap.add_argument("--detail-only", action="store_true", help="기존 --out 파일의 물건상세(사진·면적·감정평가·권리/임대차)만 다시 받아 병합")
     ap.add_argument("--skip-detail", action="store_true", help="물건상세 조회(사진·면적·감정평가·권리/임대차)를 건너뜀")
@@ -2495,37 +2962,59 @@ def main(argv: list[str] | None = None) -> int:
         print("       · 자세한 절차: README.md 의 '실데이터 연동' 절차")
         return 0
 
+    t0 = time.monotonic()
     if args.onbid_raw_json:
         raws = json.loads(args.onbid_raw_json.read_text(encoding="utf-8"))
         log(f"[1/5] 캐시된 온비드 원본 {len(raws)}건 사용 ({args.onbid_raw_json.name})")
     else:
-        log("[1/5] 온비드 공매 물건목록 수집 중…")
+        log(f"[1/5] 온비드 공매 물건목록 수집 중… 최대 {args.onbid_pages}페이지 × {ONBID_NUM_ROWS}건")
         raws = fetch_onbid(onbid_key, max_pages=args.onbid_pages)
-    log(f"      온비드 원본 {len(raws)}건")
+    log(f"      온비드 원본 {len(raws)}건 ({time.monotonic() - t0:.0f}s)")
 
     today = now_kst().date()
-    candidates = pick_candidates(raws, today, args.max_items, args.max_per_region)
-    log(f"      후보 {len(candidates)}건 (시·도별 상한 {args.max_per_region}, 총 상한 {args.max_items})")
+    pick_stats: dict[str, Any] = {}
+    candidates = pick_candidates(raws, today, args.max_items, args.max_per_region, stats=pick_stats)
+    region_cap_txt = f"시·도별 상한 {args.max_per_region}건" if args.max_per_region else "시·도 상한 없음(라운드로빈)"
+    log(f"      후보 {len(candidates)}건 ({region_cap_txt}, 총 상한 {args.max_items})")
+    log(
+        "      선별 "
+        + ", ".join(f"{k}={pick_stats.get(k, 0)}" for k in PICK_STAT_KEYS)
+        + " · 유형쿼터 "
+        + json.dumps(pick_stats.get("quotas", {}), ensure_ascii=False)
+    )
     if not candidates:
         print("[안내] 조건을 만족하는 후보 물건이 0건이라 기존 데이터를 유지합니다.")
         return 0
 
+    # ── [2/5] 국토부 실거래 (월별 trades_cache 재사용 · 일시 오류 격리) ──
     molit_linked = bool(molit_key)
     trades_by_type: dict[str, list[Trade]] = {}
     molit_type_status: dict[str, str] = {}
     molit_endpoints: list[str] = []
+    trades_stats: dict[str, int] = {}
+    molit_cache: dict[str, Any] | None = None
     if molit_linked:
-        log(f"[2/5] 국토부 실거래가 수집 중… 아파트·오피스텔·연립다세대 · 최근 {args.months}개월")
+        molit_cache = load_trades_cache(args.trades_cache)
+        trades_dirty = [False]
+        log(
+            f"[2/5] 국토부 실거래가 수집 중… 아파트·오피스텔·연립다세대 · 최근 {args.months}개월"
+            f" · 실거래 캐시 {len(molit_cache.get('entries') or {})}건"
+        )
         for kind, src in MOLIT_TRADE_SOURCES.items():
             lawd_codes = sorted({ob.sgg_code for ob, _ in candidates if ob.type == kind and ob.sgg_code})
             if not lawd_codes:
                 molit_type_status[kind] = "no_target"
                 log(f"      {kind}({src['label']}): 대상 시군구 코드 없음 — 건너뜀")
                 continue
+            kstats: dict[str, int] = {}
             try:
                 got = fetch_molit(
                     molit_key, lawd_codes, args.months,
                     name_tag=src["name_tag"], urls=src["urls"], kind=kind,
+                    cache=molit_cache, refresh_cache=args.refresh_trades,
+                    reuse_current_cache=args.reuse_trades_cache,
+                    cache_path=args.trades_cache,
+                    cache_dirty=trades_dirty, stats=kstats,
                 )
             except MolitServiceUnavailable as e:
                 # 활용신청 전(403)·미등록 키면 그 유형만 건너뛰고 나머지 유형은 계속 수집한다.
@@ -2536,11 +3025,22 @@ def main(argv: list[str] | None = None) -> int:
             idx = MOLIT_URL_STATE.get(kind, 0)
             endpoint = src["urls"][idx]
             molit_endpoints.append(endpoint.split("apis.data.go.kr/", 1)[-1])
-            molit_type_status[kind] = "ok"
-            log(
-                f"      {kind}({src['label']}): 시군구 {len(lawd_codes)}개 · 실거래 {len(got)}건 · "
-                f"엔드포인트 {endpoint.split('/')[-1]}"
-            )
+            molit_type_status[kind] = "ok" + (f" (일부 실패 {kstats['failed']}건 건너뜀)" if kstats.get("failed") else "")
+            for sk in ("fetched", "cache_hits", "failed", "stale_cache_used"):
+                trades_stats[sk] = trades_stats.get(sk, 0) + int(kstats.get(sk, 0))
+            bits = [f"시군구 {len(lawd_codes)}개", f"실거래 {len(got)}건",
+                    f"신규조회 {kstats.get('fetched', 0)}", f"캐시 {kstats.get('cache_hits', 0)}"]
+            if kstats.get("failed"):
+                bits.append(f"실패 {kstats['failed']}")
+            if kstats.get("stale_cache_used"):
+                bits.append(f"기존값 유지 {kstats['stale_cache_used']}")
+            log(f"      {kind}({src['label']}): " + " · ".join(bits) + f" · 엔드포인트 {endpoint.split('/')[-1]}")
+        if molit_cache is not None:
+            removed = prune_trades_cache(molit_cache, args.months)
+            if trades_dirty[0] or removed:
+                save_trades_cache(args.trades_cache, molit_cache)
+            if removed:
+                log(f"      실거래 캐시 정리 — 최근 {args.months}개월 밖 {removed}건 삭제")
     else:
         log("[2/5] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
 
@@ -2550,22 +3050,53 @@ def main(argv: list[str] | None = None) -> int:
         today=today, molit_linked=molit_linked, max_per_region=args.max_per_region,
     )
     counts["onbid_raw_total"] = len(raws)
+    counts["onbid_pages"] = args.onbid_pages
+    for k in PICK_STAT_KEYS:
+        counts[k] = int(pick_stats.get(k, 0))
+    counts["type_quotas"] = pick_stats.get("quotas", {})
+    if molit_linked:
+        counts["trades_cache_entries"] = len((molit_cache or {}).get("entries") or {})
+        for sk, v in trades_stats.items():
+            counts[f"molit_{sk}"] = int(v)
     log("      " + ", ".join(f"{k}={v}" for k, v in counts.items()))
     if not items:
         print("[안내] 조건을 만족하는 물건이 0건이라 기존 데이터를 유지합니다.")
         return 0
 
-    # [4/5] 물건상세 — 사진·면적·감정평가·임대차·권리 (한 건 실패해도 전체는 계속)
+    # ── [4/5] 물건상세 — 증분 캐시(기존 상세가 채워진 물건은 API 재호출 생략) ──
+    prev_items = load_previous_items(args.out)
     if args.skip_detail:
         log("[4/5] 물건상세 조회 건너뜀 (--skip-detail)")
     else:
-        log(f"[4/5] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건 · 간격 {args.detail_delay}s")
-        d_sum = fetch_details_for_items(items, onbid_key, delay=args.detail_delay)
+        reusable = sum(1 for it in items if detail_cache_filled(prev_items.get(str(it.get("id") or ""))))
+        log(
+            f"[4/5] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건"
+            f" · 기존 상세 재사용 {reusable}건 · 신규 조회 {len(items) - reusable}건(간격 {args.detail_delay}s)"
+        )
+
+        def _detail_progress(done: int, total: int, s: dict[str, int], tag: str) -> None:
+            log(
+                f"      [detail] {done}/{total} ({tag}) · 캐시재사용={s['detail_cached']} "
+                f"신규성공={s['detail_ok']} 실패={s['detail_fail']} · 사진 {s['with_photos']}건"
+            )
+            if args.checkpoint and not args.dry_run:
+                ck = dict(counts)
+                ck.update(s)
+                ck["checkpoint"] = "detail"
+                write_json_atomic(args.out, build_document(
+                    items, ck, args.months, molit_linked, detail_linked=True,
+                    molit_endpoints=molit_endpoints if molit_linked else None,
+                    molit_type_status=molit_type_status if molit_linked else None,
+                ))
+
+        d_sum = fetch_details_for_items(
+            items, onbid_key, delay=args.detail_delay, previous=prev_items, on_progress=_detail_progress
+        )
         counts.update(d_sum)
         log(
-            f"      상세 성공={d_sum['detail_ok']} 실패={d_sum['detail_fail']} · "
-            f"사진={d_sum['with_photos']}건(총 {d_sum['photos_total']}장) · 면적={d_sum['with_areas']} · "
-            f"감정평가={d_sum['with_appraisals']} · 임대차={d_sum['with_leases']} · "
+            f"      상세 신규조회={d_sum['detail_fetched']}(성공={d_sum['detail_ok']} 실패={d_sum['detail_fail']}) · "
+            f"캐시재사용={d_sum['detail_cached']} · 사진={d_sum['with_photos']}건(총 {d_sum['photos_total']}장) · "
+            f"면적={d_sum['with_areas']} · 감정평가={d_sum['with_appraisals']} · 임대차={d_sum['with_leases']} · "
             f"권리={d_sum['with_rights']} · 점유={d_sum['with_occupancy']}"
         )
         pv = verify_photo_urls(items, args.photo_check_sample)
@@ -2583,8 +3114,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.no_geocode:
         log("[5/5] 지오코딩 건너뜀 (--no-geocode)")
     else:
-        log(f"[5/5] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()}")
-        summary = geocode_items(items, cache_path=args.geocode_cache, refresh=args.refresh_geocode)
+        log(f"[5/5] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()} · 캐시 {args.geocode_cache.name}")
+
+        def _geo_progress(done: int, total: int, geocoded: int, added: int) -> None:
+            log(f"      [geocode] {done}/{total} · 좌표 {geocoded}건 · 신규 질의 {added}건")
+            if args.checkpoint and not args.dry_run:
+                doc["meta"]["geocoded_count"] = geocoded
+                doc["meta"]["checkpoint"] = "geocode"
+                write_json_atomic(args.out, doc)
+
+        summary = geocode_items(
+            items, cache_path=args.geocode_cache, refresh=args.refresh_geocode, on_progress=_geo_progress
+        )
         apply_geocode_meta(doc, summary)
         b = summary["breakdown"]
         log(
@@ -2592,6 +3133,11 @@ def main(argv: list[str] | None = None) -> int:
             f"address={b['address']} dong={b['dong']} sigungu={b['sigungu']} province={b['province']} · "
             f"신규 질의 {summary['queries_added']}건"
         )
+    # 중간 저장(checkpoint) 표시는 최종 문서에서 뺀다
+    doc.get("meta", {}).pop("checkpoint", None)
+    if isinstance(doc.get("meta", {}).get("counts"), dict):
+        doc["meta"]["counts"].pop("checkpoint", None)
+    log(f"      총 소요 {time.monotonic() - t0:.0f}s")
     if args.dry_run:
         print(json.dumps({"meta": doc["meta"], "sample_items": items[:3]}, ensure_ascii=False, indent=2))
         print(f"[dry-run] {len(items)}건 생성 예정 (파일 미기록)")
