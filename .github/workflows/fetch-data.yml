@@ -24,9 +24,10 @@ jobs:
       - env:
           ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
           MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
-        run: python3 scripts/fetch_public_data.py --months 3 --max-items 60
+        timeout-minutes: 35
+        run: python3 scripts/fetch_public_data.py --months 3 --max-items 500
       - run: |
-          git add data/properties.json data/geocode_cache.json
+          git add data/properties.json data/geocode_cache.json data/trades_cache.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
