@@ -94,7 +94,22 @@ MOLIT_URLS = (
     "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
     "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
 )
-MOLIT_URL_STATE = {"idx": 0}
+# 오피스텔 매매 실거래가 (활용신청 15126464, XML 단지명 태그 <offiNm>)
+MOLIT_OFFI_URLS = (
+    "https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade",
+)
+# 연립다세대 매매 실거래가 (활용신청 15126467 — 2026-12-22 갱신된 RHTrade2 가 동작, 구 RHTrade 는 폴백)
+MOLIT_RH_URLS = (
+    "https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2",
+    "https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade",
+)
+# 온비드 물건 유형 → 국토부 실거래 엔드포인트 후보 · 단지명 XML 태그 · 표시 이름
+MOLIT_TRADE_SOURCES: dict[str, dict[str, Any]] = {
+    "아파트": {"urls": MOLIT_URLS, "name_tag": "aptNm", "label": "아파트"},
+    "오피스텔": {"urls": MOLIT_OFFI_URLS, "name_tag": "offiNm", "label": "오피스텔"},
+    "빌라": {"urls": MOLIT_RH_URLS, "name_tag": "mhouseNm", "label": "연립다세대"},
+}
+MOLIT_URL_STATE: dict[str, int] = {k: 0 for k in MOLIT_TRADE_SOURCES}
 MOLIT_NUM_ROWS = 1000
 MOLIT_MAX_PAGES = 3
 
@@ -217,28 +232,106 @@ def encode_service_key(raw: str) -> str:
     return urllib.parse.quote(k, safe="")
 
 
-def http_get_raw(url: str, query: str, timeout: int = 40) -> str:
-    """query 문자열을 그대로 붙여 GET. HTTP 오류도 본문이 있으면 반환(게이트웨이 오류 봉투 확인용)."""
-    full = url + ("?" + query if query else "")
-    req = urllib.request.Request(full, headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.5"})
-    ctx = _ssl_context()
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as res:
-            return res.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return e.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError, ssl.SSLError) as e:
-        # 일부 환경에서 국토부 API HTTPS TLS가 막히는 사례가 있어 http 로 1회 재시도
-        if url.startswith("https://") and "apis.data.go.kr" in url:
-            return http_get_raw(url.replace("https://", "http://", 1), query, timeout)
-        raise RuntimeError(f"요청 실패: {url} ({type(e).__name__})") from e
+HTTP_TIMEOUT = 30          # 요청 1회 타임아웃(초)
+HTTP_MAX_ATTEMPTS = 3      # 네트워크 오류 시 최대 시도 횟수
+HTTP_BACKOFF_BASE = 2.0    # 재시도 대기(초) — 2s, 4s 로 지수 증가
 
 
-def http_get(url: str, params: dict[str, Any], service_key: str, timeout: int = 40) -> str:
+class MolitServiceUnavailable(RuntimeError):
+    """실거래 API가 활용신청 전이거나 서비스 권한이 없는 상태(HTTP 401/403, 미등록 키)."""
+
+
+def _https_primary(url: str) -> str:
+    """apis.data.go.kr 엔드포인트는 항상 https 를 우선 사용한다."""
+    if url.startswith("http://") and "apis.data.go.kr" in url:
+        return "https://" + url[len("http://"):]
+    return url
+
+
+def _is_tls_error(e: BaseException) -> bool:
+    """TLS 핸드셰이크·인증서 오류인지 판별 (urllib 은 URLError.reason 에 원인을 감싼다)."""
+    reason = getattr(e, "reason", None)
+    return isinstance(e, ssl.SSLError) or isinstance(reason, ssl.SSLError)
+
+
+def _net_err_desc(e: BaseException) -> str:
+    """인증키·쿼리를 뺀 짧은 오류 원인 설명."""
+    reason = getattr(e, "reason", None)
+    if reason is not None:
+        return f"{type(e).__name__}: {reason}"
+    text = str(e).strip()
+    return f"{type(e).__name__}: {text}" if text else type(e).__name__
+
+
+def http_get_raw_status(
+    url: str,
+    query: str,
+    timeout: int = HTTP_TIMEOUT,
+    attempts: int = HTTP_MAX_ATTEMPTS,
+    backoff: float = HTTP_BACKOFF_BASE,
+) -> tuple[int, str]:
+    """GET 요청 → (HTTP 상태코드, 본문). https 우선, TLS 핸드셰이크 실패 시 http 로 폴백.
+
+    - 네트워크 오류(URLError/TimeoutError/SSLError)는 지수 백오프로 최대 attempts 회 재시도한다.
+    - HTTP 오류 응답(4xx/5xx)은 본문을 그대로 반환한다(게이트웨이 오류 봉투 확인용).
+      단 429/5xx 는 일시 오류로 보고 남은 시도가 있으면 재시도한다.
+    - 최종 실패 시 쿼리(인증키)를 뺀 URL 과 원인만 담아 RuntimeError 로 알린다.
+    """
+    base = _https_primary(url)
+    use_http = False
+    last_desc = "알 수 없음"
+    total = max(1, int(attempts))
+    for attempt in range(1, total + 1):
+        target = base.replace("https://", "http://", 1) if (use_http and base.startswith("https://")) else base
+        full = target + ("?" + query if query else "")
+        req = urllib.request.Request(full, headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.5"})
+        ctx = _ssl_context()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as res:
+                return res.status, res.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")
+            if (e.code == 429 or 500 <= e.code < 600) and attempt < total:
+                last_desc = f"HTTP {e.code}"
+                wait = backoff * attempt
+                log(f"[http] {target} HTTP {e.code} — {attempt}/{total}회차 실패, {wait:.0f}s 후 재시도")
+                time.sleep(wait)
+                continue
+            return e.code, body
+        except (urllib.error.URLError, TimeoutError, ssl.SSLError, ConnectionError) as e:
+            last_desc = _net_err_desc(e)
+            # https TLS 핸드셰이크가 막히는 환경이면 http 로 폴백해 남은 시도에 써 본다.
+            if base.startswith("https://") and not use_http and _is_tls_error(e):
+                use_http = True
+                log(f"[http] {base} TLS 오류({type(e).__name__}) — http 로 폴백")
+            if attempt < total:
+                wait = backoff * attempt
+                log(f"[http] {target} 요청 실패({last_desc}) — {attempt}/{total}회차, {wait:.0f}s 후 재시도")
+                time.sleep(wait)
+                continue
+            break
+    raise RuntimeError(f"요청 실패: {base} ({last_desc}, {total}회 시도)")
+
+
+def http_get_raw(url: str, query: str, timeout: int = HTTP_TIMEOUT) -> str:
+    """query 문자열을 그대로 붙여 GET → 본문 텍스트."""
+    return http_get_raw_status(url, query, timeout=timeout)[1]
+
+
+def http_get(url: str, params: dict[str, Any], service_key: str, timeout: int = HTTP_TIMEOUT) -> str:
     """일반 파라미터 + serviceKey(인코딩 규칙 적용) 로 GET."""
     q = urllib.parse.urlencode(params)
     key_part = "serviceKey=" + encode_service_key(service_key)
     return http_get_raw(url, (q + "&" + key_part) if q else key_part, timeout)
+
+
+def http_get_status(
+    url: str, params: dict[str, Any], service_key: str, timeout: int = HTTP_TIMEOUT
+) -> tuple[int, str]:
+    """http_get 과 같지만 HTTP 상태코드도 함께 돌려준다(403 등 서비스 미활용 판별용)."""
+    q = urllib.parse.urlencode(params)
+    key_part = "serviceKey=" + encode_service_key(service_key)
+    return http_get_raw_status(url, (q + "&" + key_part) if q else key_part, timeout=timeout)
 
 
 def clean_int(v: Any) -> int | None:
@@ -762,17 +855,20 @@ def molit_root(text: str) -> ET.Element:
     return root
 
 
-def parse_molit_xml(text: str) -> list[Trade]:
-    """국토부 실거래가 XML 파싱. 오류 봉투면 RuntimeError."""
+def parse_molit_xml(text: str, name_tag: str = "aptNm") -> list[Trade]:
+    """국토부 실거래가 XML 파싱. 오류 봉투면 RuntimeError.
+
+    name_tag: 단지명 태그 — 아파트 aptNm / 오피스텔 offiNm / 연립다세대 mhouseNm
+    """
     root = molit_root(text)
     find_text = _find_text
 
     trades: list[Trade] = []
     for item in root.findall("./body/items/item"):
-        apt = find_text(item, "aptNm")
+        name = find_text(item, name_tag)
         amount = clean_int(find_text(item, "dealAmount"))
         area = clean_float(find_text(item, "excluUseAr"))
-        if not apt or amount is None or not area:
+        if not name or amount is None or not area:
             continue
         if find_text(item, "cdealType"):  # 해제(취소)된 거래는 제외
             continue
@@ -780,7 +876,7 @@ def parse_molit_xml(text: str) -> list[Trade]:
             Trade(
                 lawd_cd=find_text(item, "sggCd"),
                 deal_ymd=find_text(item, "dealYear") + find_text(item, "dealMonth"),
-                apt_name=apt,
+                apt_name=name,
                 umd_name=find_text(item, "umdNm"),
                 amount_man=amount,
                 area_sqm=area,
@@ -791,29 +887,90 @@ def parse_molit_xml(text: str) -> list[Trade]:
     return trades
 
 
-def _molit_request(service_key: str, lawd_cd: str, deal_ymd: str, page: int) -> tuple[str, int]:
+def _molit_gateway_reason(text: str) -> str:
+    """오류 봉투에서 사유 코드·메시지를 짧게 추출(응답에 인증키 값은 없다)."""
+    bits: list[str] = []
+    try:
+        root = ET.fromstring(text.strip())
+    except ET.ParseError:
+        return ""
+    for el in root.iter():
+        tag = el.tag.split("}")[-1]
+        if tag in ("returnReasonCode", "returnAuthMsg", "errMsg") and (el.text or "").strip():
+            v = el.text.strip()
+            if v not in bits:
+                bits.append(v)
+    return " · ".join(bits)[:200]
+
+
+def _molit_is_unavailable_error(msg: str, text: str) -> bool:
+    """활용신청 전(미등록 키)·서비스 없음 응답인지 판별."""
+    blob = (msg + " " + text[:400]).upper()
+    return any(k in blob for k in (
+        "SERVICE_KEY_IS_NOT_REGISTERED", "NO_OPENAPI_SERVICE", "NOT_REGISTERED", "UNREGISTERED",
+        "RESULTCODE=30", "RESULTCODE=31", "RESULTCODE=99", "RETURNREASONCODE>30", "RETURNREASONCODE>31",
+    ))
+
+
+def _molit_request_url(
+    service_key: str, url: str, lawd_cd: str, deal_ymd: str, page: int, name_tag: str = "aptNm"
+) -> tuple[str, int]:
     params = {"LAWD_CD": lawd_cd, "DEAL_YMD": deal_ymd, "pageNo": page, "numOfRows": MOLIT_NUM_ROWS}
+    status, text = http_get_status(url, params, service_key)
+    if status in (401, 403):
+        reason = _molit_gateway_reason(text) or f"HTTP {status}"
+        raise MolitServiceUnavailable(f"HTTP {status} · {reason}")
+    if status >= 400:
+        raise RuntimeError(f"국토부 API HTTP {status}: {url.split('/')[-1]}")
+    try:
+        root = molit_root(text)
+    except RuntimeError as e:
+        if _molit_is_unavailable_error(str(e), text):
+            raise MolitServiceUnavailable(str(e)) from e
+        raise
+    total = clean_int(root.findtext("./body/totalCount")) or 0
+    return text, total
+
+
+def _molit_request(
+    service_key: str,
+    lawd_cd: str,
+    deal_ymd: str,
+    page: int,
+    name_tag: str = "aptNm",
+    urls: tuple[str, ...] = MOLIT_URLS,
+    kind: str = "아파트",
+) -> tuple[str, int]:
+    """한 유형의 실거래 요청. 서비스 미활용/게이트웨이 오류이면 같은 유형의 다음 엔드포인트로 폴백."""
     last_err: Exception | None = None
-    while MOLIT_URL_STATE["idx"] < len(MOLIT_URLS):
-        url = MOLIT_URLS[MOLIT_URL_STATE["idx"]]
-        text = http_get(url, params, service_key)
+    while MOLIT_URL_STATE.get(kind, 0) < len(urls):
+        idx = MOLIT_URL_STATE.get(kind, 0)
+        url = urls[idx]
         try:
-            root = molit_root(text)
-            total = clean_int(root.findtext("./body/totalCount")) or 0
-            return text, total
-        except RuntimeError as e:
+            return _molit_request_url(service_key, url, lawd_cd, deal_ymd, page, name_tag)
+        except MolitServiceUnavailable as e:
             last_err = e
-            # 서비스 미등록/게이트웨이 오류면 다음 엔드포인트(상세 자료)로 폴백
-            if MOLIT_URL_STATE["idx"] + 1 < len(MOLIT_URLS):
-                MOLIT_URL_STATE["idx"] += 1
-                log(f"[molit] 엔드포인트 폴백 → {MOLIT_URLS[MOLIT_URL_STATE['idx']].split('/')[-1]}")
+            if idx + 1 < len(urls):
+                MOLIT_URL_STATE[kind] = idx + 1
+                log(f"[molit] {kind} 엔드포인트 폴백 → {urls[idx + 1].split('/')[-1]} ({e})")
                 continue
             raise
-    raise last_err or RuntimeError("국토부 API 요청 실패")
+    raise last_err or MolitServiceUnavailable(f"{kind} 실거래 API 요청 실패")
 
 
-def fetch_molit(service_key: str, lawd_codes: Iterable[str], months: int) -> list[Trade]:
-    """지정한 시군구(법정동코드 앞 5자리)의 최근 months 개월 아파트 실거래를 수집."""
+def fetch_molit(
+    service_key: str,
+    lawd_codes: Iterable[str],
+    months: int,
+    name_tag: str = "aptNm",
+    urls: tuple[str, ...] = MOLIT_URLS,
+    kind: str = "아파트",
+) -> list[Trade]:
+    """지정한 시군구(법정동코드 앞 5자리)의 최근 months 개월 실거래를 수집.
+
+    kind: '아파트' | '오피스텔' | '빌라' — 유형별로 알맞은 엔드포인트·단지명 태그를 쓴다.
+    해당 서비스가 활용신청 전이면(403 등) MolitServiceUnavailable 을 던진다.
+    """
     now = now_kst()
     ymds: list[str] = []
     y, m = now.year, now.month
@@ -827,19 +984,19 @@ def fetch_molit(service_key: str, lawd_codes: Iterable[str], months: int) -> lis
     for lawd in sorted(set(c for c in lawd_codes if c and len(c) == 5 and c.isdigit())):
         for ymd in ymds:
             time.sleep(0.15)
-            text, total = _molit_request(service_key, lawd, ymd, 1)
-            got = parse_molit_xml(text)
+            text, total = _molit_request(service_key, lawd, ymd, 1, name_tag=name_tag, urls=urls, kind=kind)
+            got = parse_molit_xml(text, name_tag)
             trades.extend(got)
             page = 2
             while total > len(got) and page <= MOLIT_MAX_PAGES:
-                text, _ = _molit_request(service_key, lawd, ymd, page)
-                more = parse_molit_xml(text)
+                text, _ = _molit_request(service_key, lawd, ymd, page, name_tag=name_tag, urls=urls, kind=kind)
+                more = parse_molit_xml(text, name_tag)
                 if not more:
                     break
                 got.extend(more)
                 trades.extend(more)
                 page += 1
-            log(f"[molit] lawd={lawd} ymd={ymd} 건수={len(got)}")
+            log(f"[molit] {kind} lawd={lawd} ymd={ymd} 건수={len(got)}")
     return trades
 
 
@@ -1398,14 +1555,22 @@ def _ratio_note(ob: OnbidNorm) -> str:
     return f"감정가 대비 최저가 {ob.price_ratio:.0%}" if ob.price_ratio is not None else "감정가 대비 최저가 —"
 
 
+def _trade_source_label(asset_kind: str) -> str:
+    return str(MOLIT_TRADE_SOURCES.get(asset_kind, {}).get("label") or "아파트")
+
+
 def build_record(
     ob: OnbidNorm,
     stats: ComplexStats | None,
     today: dt.date,
     months: int,
     molit_linked: bool,
+    trade_linked: bool | None = None,
 ) -> tuple[dict[str, Any] | None, str]:
-    """(item, skip_reason). skip_reason: '' 이면 정상 생성."""
+    """(item, skip_reason). skip_reason: '' 이면 정상 생성.
+
+    trade_linked: 이 물건 유형의 국토부 실거래 API를 실제로 조회했는지(미활용 유형이면 False).
+    """
     if ob.appraisal_man is None or ob.min_bid_man is None:
         return None, "no_price"
     if ob.bid_end is None:
@@ -1426,14 +1591,17 @@ def build_record(
             market_basis = "trades"
             year = stats.build_year
 
+    label = _trade_source_label(ob.type)
+    if trade_linked is None:
+        trade_linked = bool(molit_linked)
     if market_basis == "trades":
-        tail = f"시세는 국토부 아파트 실거래(단지명 매칭, 최근 {months}개월 중위 ㎡당가 × 건물면적 {ob.area_sqm or stats.median_area_sqm:.1f}㎡) 추정"
+        tail = f"시세는 국토부 {label} 실거래(단지명 매칭, 최근 {months}개월 중위 ㎡당가 × 건물면적 {ob.area_sqm or stats.median_area_sqm:.1f}㎡) 추정"
     elif not molit_linked:
-        tail = "시세·거래량은 국토부 실거래가 API 연결 대기 중(감정가 기준으로 대체 표시)"
-    elif ob.type == "아파트":
-        tail = "국토부 실거래 단지명 매칭 없음(시세·거래량 미산출 → 감정가 기준으로 대체 표시)"
+        tail = "국토부 실거래가 연결 대기 중(감정가 기준)"
+    elif not trade_linked:
+        tail = f"국토부 {label} 실거래 미조회(감정가 기준)"
     else:
-        tail = "국토부 아파트 실거래만 제공되어 이 유형은 시세·거래량 미확인(감정가 기준으로 대체 표시)"
+        tail = f"국토부 {label} 실거래 시세·거래량 미확인(감정가 기준)"
 
     note = f"온비드 공매 · {_ratio_note(ob)} · 유찰 {ob.fails}회 · {tail} · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요"
 
@@ -1456,6 +1624,7 @@ def build_record(
         "fails": ob.fails,
         "vol": vol,
         "dday": dday,
+        "bidDate": ob.bid_end.isoformat(),  # 매각기일·입찰마감 (KST, +09:00)
         "rights": ASSUMPTIONS["rights_status"],
         "assumed": ASSUMPTIONS["assumed_rights_man"],
         "repair": ASSUMPTIONS["repair_cost_man"],
@@ -1543,18 +1712,26 @@ def pick_candidates(
 
 def assemble(
     onbid_raws: list[dict[str, Any]],
-    trades: list[Trade],
+    trades: list[Trade] | dict[str, list[Trade]],
     months: int,
     max_items: int,
     today: dt.date | None = None,
     molit_linked: bool | None = None,
     max_per_region: int = 8,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """온비드 원본 + (선택) 국토부 실거래 → 프런트엔드 items 로 조립."""
+    """온비드 원본 + (선택) 국토부 실거래 → 프런트엔드 items 로 조립.
+
+    trades: list[Trade] (아파트로 간주) 또는 {'아파트'|'오피스텔'|'빌라': list[Trade]} —
+    유형별 단지명 매칭은 해당 유형의 실거래 인덱스에서만 찾는다.
+    """
     today = today or now_kst().date()
+    if isinstance(trades, dict):
+        trades_by_type: dict[str, list[Trade]] = {k: list(v) for k, v in trades.items() if v}
+    else:
+        trades_by_type = {"아파트": list(trades)} if trades else {}
     if molit_linked is None:
-        molit_linked = bool(trades)
-    index = build_trade_index(trades, months) if trades else TradeIndex({}, {}, {})
+        molit_linked = bool(trades_by_type)
+    indexes: dict[str, TradeIndex] = {k: build_trade_index(ts, months) for k, ts in trades_by_type.items()}
     counts = {
         "onbid_raw": len(onbid_raws),
         "skipped_not_residential": 0,
@@ -1562,6 +1739,12 @@ def assemble(
         "skipped_no_price": 0,
         "skipped_period": 0,
         "matched_trades": 0,
+        "matched_trades_apt": 0,
+        "matched_trades_offi": 0,
+        "matched_trades_villa": 0,
+        "trades_apt": len(trades_by_type.get("아파트", [])),
+        "trades_offi": len(trades_by_type.get("오피스텔", [])),
+        "trades_villa": len(trades_by_type.get("빌라", [])),
         "with_thumb": 0,
         "emitted": 0,
     }
@@ -1577,14 +1760,21 @@ def assemble(
         if not is_residential:
             counts["skipped_not_residential"] += 1
             continue
-        stats = match_complex(ob, index) if trades else None
-        rec, reason = build_record(ob, stats, today, months, molit_linked)
+        idx = indexes.get(ob.type)
+        stats = match_complex(ob, idx) if idx else None
+        rec, reason = build_record(ob, stats, today, months, molit_linked, trade_linked=idx is not None)
         if rec is None:
             key = "skipped_no_price" if reason == "no_price" else "skipped_period"
             counts[key] += 1
             continue
         if rec["marketBasis"] == "trades":
             counts["matched_trades"] += 1
+            if ob.type == "아파트":
+                counts["matched_trades_apt"] += 1
+            elif ob.type == "오피스텔":
+                counts["matched_trades_offi"] += 1
+            elif ob.type == "빌라":
+                counts["matched_trades_villa"] += 1
         if rec.get("thumb"):
             counts["with_thumb"] += 1
         rec["_ratio"] = ob.price_ratio if ob.price_ratio is not None else 1.0  # 정렬용 임시키
@@ -1615,14 +1805,25 @@ def build_document(
     molit_linked: bool,
     molit_endpoint: str | None = None,
     detail_linked: bool = False,
+    molit_endpoints: list[str] | None = None,
+    molit_type_status: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    molit_src = molit_endpoint or ("1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev" if molit_linked else "")
+    if molit_endpoints:
+        molit_srcs = [f"molit:{s}" for s in molit_endpoints]
+    elif molit_endpoint:
+        molit_srcs = [f"molit:{molit_endpoint}"]
+    elif molit_linked:
+        molit_srcs = [f"molit:{s}" for s in (
+            "1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
+        )]
+    else:
+        molit_srcs = []
     onbid_sources = ["onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2"]
     if detail_linked:
         onbid_sources.append("onbid:B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2")
     if molit_linked:
         source_note = (
-            "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 아파트 매매 실거래가 자료 기반. "
+            "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 매매 실거래가(아파트·오피스텔·연립다세대) 자료 기반. "
             "법원 경매가 아닌 공매 물건이며, 시세는 단지명 매칭 실거래 중위 ㎡당가 × 건물면적 추정치. "
             "좌표는 지번 주소를 지오코딩해 부여하며(지번이 읍면동 중심으로 해석될 수 있어 coordBasis에 기준 기록), "
             "반경 km 필터는 이 좌표를 기준으로 동작. 권리관계는 공고문·등기부등본 확인 필요."
@@ -1630,22 +1831,23 @@ def build_document(
     else:
         source_note = (
             "실시간 온비드(한국자산관리공사) 부동산 공매 물건목록 기반(매각·입찰 예정/진행, 수의계약 불가). "
-            "국토교통부 아파트 실거래가 API는 아직 연결 전이라 시세·거래량(vol)은 null 이며, 화면에서 감정가 기준으로 대체 표시한다. "
+            "국토교통부 실거래가 API는 아직 연결 전이라 시세·거래량(vol)은 null 이며, 화면에서 감정가 기준으로 대체 표시한다. "
             "법원 경매가 아닌 공매 물건. 좌표는 지번 주소를 지오코딩해 부여하며 coordBasis에 기준 기록. 권리관계는 공고문·등기부등본 확인 필요."
         )
     return {
         "meta": {
             "is_sample": False,
             "molit_linked": bool(molit_linked),
+            "molit_trade_status": molit_type_status or {},
             "updated_at": kst_iso(),
             "source_note": source_note,
             "source_label": (
-                "온비드 공매 + 국토부 아파트 실거래가 연동"
+                "온비드 공매 + 국토부 실거래가(아파트·오피스텔·연립다세대) 연동"
                 if molit_linked
                 else "실시간 온비드 공매 연동 · 실거래가 API 연결 대기"
             ),
             "generator": "scripts/fetch_public_data.py",
-            "sources": onbid_sources + ([f"molit:{molit_src}"] if molit_linked else []),
+            "sources": onbid_sources + molit_srcs,
             "assumptions": ASSUMPTIONS,
             "trade_months": months,
             "counts": counts,
@@ -2036,7 +2238,137 @@ def self_test() -> int:
     finally:
         globals()["geocode_lookup"] = real_lookup
 
-    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 매칭·온비드 단독 모드·지오코딩 검증 통과")
+    # 6) 국토부 실거래 3종(아파트·오피스텔·연립다세대): 단지명 태그별 파싱 + 유형별 매칭
+    offi_xml = (
+        "<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><totalCount>1</totalCount><items><item>"
+        "<offiNm>남위례역 푸르지오 시티</offiNm><dealAmount>34,500</dealAmount><excluUseAr>35.433</excluUseAr>"
+        "<dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>27</dealDay><buildYear>2018</buildYear>"
+        "<umdNm>창곡동</umdNm><sggCd>41131</sggCd><cdealType> </cdealType></item></items></body></response>"
+    )
+    rh_xml = (
+        "<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><totalCount>1</totalCount><items><item>"
+        "<mhouseNm>한강빌라6차</mhouseNm><dealAmount>23,500</dealAmount><excluUseAr>44.44</excluUseAr>"
+        "<dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>30</dealDay><buildYear>1993</buildYear>"
+        "<umdNm>단대동</umdNm><sggCd>41131</sggCd><cdealType> </cdealType></item></items></body></response>"
+    )
+    offi_trades = parse_molit_xml(offi_xml, "offiNm")
+    rh_trades = parse_molit_xml(rh_xml, "mhouseNm")
+    assert len(offi_trades) == 1 and offi_trades[0].apt_name == "남위례역 푸르지오 시티", offi_trades
+    assert offi_trades[0].amount_man == 34500 and abs(offi_trades[0].area_sqm - 35.433) < 1e-6 and offi_trades[0].lawd_cd == "41131"
+    assert len(rh_trades) == 1 and rh_trades[0].apt_name == "한강빌라6차" and rh_trades[0].amount_man == 23500, rh_trades
+    base_raw = onbid_items(payload)[0]
+    offi_raw = dict(
+        base_raw, cltrMngNo="2026-0100-000004", pbctCdtnNo="4444444",
+        onbidCltrNm="경기도 성남시 수정구 창곡동 560-1 남위례역 푸르지오 시티 제10층 제1001호",
+        cltrUsgSclsCtgrNm="오피스텔", bldSqms="35.4",
+    )
+    villa_raw = dict(
+        base_raw, cltrMngNo="2026-0100-000005", pbctCdtnNo="5555555",
+        onbidCltrNm="경기도 성남시 수정구 단대동 29-10 한강빌라6차 제3층 제301호",
+        cltrUsgSclsCtgrNm="다세대주택", bldSqms="44.44",
+    )
+    assert normalize_onbid(offi_raw).type == "오피스텔" and normalize_onbid(villa_raw).type == "빌라"
+    mix_items, mix_counts = assemble(
+        [base_raw, offi_raw, villa_raw],
+        {"아파트": trades, "오피스텔": offi_trades, "빌라": rh_trades},
+        months=2, max_items=10, today=today, molit_linked=True,
+    )
+    by_type = {r["type"]: r for r in mix_items}
+    assert mix_counts["matched_trades"] == 3, mix_counts
+    assert mix_counts["matched_trades_apt"] == 1 and mix_counts["matched_trades_offi"] == 1 and mix_counts["matched_trades_villa"] == 1, mix_counts
+    assert by_type["오피스텔"]["marketBasis"] == "trades" and by_type["오피스텔"]["market"] is not None, by_type["오피스텔"]
+    assert "오피스텔 실거래" in by_type["오피스텔"]["note"] and "연립다세대 실거래" in by_type["빌라"]["note"]
+    assert by_type["빌라"]["marketBasis"] == "trades" and by_type["빌라"]["vol"] is not None, by_type["빌라"]
+    assert str(by_type["오피스텔"]["bidDate"]).endswith("+09:00"), by_type["오피스텔"].get("bidDate")
+    # 한 유형의 실거래 API가 빠져도 나머지 유형은 계속 매칭되고, 빠진 유형은 감정가 기준으로 떨어진다
+    mix2, _mix2c = assemble([base_raw, offi_raw], {"아파트": trades}, months=2, max_items=10, today=today, molit_linked=True)
+    offi2 = next(r for r in mix2 if r["type"] == "오피스텔")
+    assert offi2["marketBasis"] == "appraisal" and "미조회" in offi2["note"], offi2
+    doc3 = build_document(mix_items, mix_counts, months=2, molit_linked=True, molit_endpoints=["1613000/x/y"], molit_type_status={"아파트": "ok"})
+    assert doc3["meta"]["molit_trade_status"] == {"아파트": "ok"} and "molit:1613000/x/y" in doc3["meta"]["sources"]
+
+    # 7) HTTP 견고성: https 우선·TLS 오류 시 http 폴백·일시 오류 3회 재시도·최종 오류 메시지에 키 없음
+    import io  # noqa: PLC0415
+
+    real_urlopen = urllib.request.urlopen
+    real_status = globals()["http_get_status"]
+
+    class FakeResp:
+        def __init__(self, status: int, body: bytes):
+            self.status = status
+            self._body = body
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    seen_urls: list[str] = []
+
+    def fake_tls(req, timeout=None, context=None):
+        seen_urls.append(req.full_url.split("?", 1)[0])
+        if req.full_url.startswith("https://"):
+            raise urllib.error.URLError(ssl.SSLError("handshake failure"))
+        return FakeResp(200, b"ok")
+
+    urllib.request.urlopen = fake_tls
+    try:
+        st, body = http_get_raw_status("http://apis.data.go.kr/x/y", "serviceKey=SECRETKEY", attempts=3, backoff=0)
+        assert (st, body) == (200, "ok"), (st, body)
+        assert seen_urls == ["https://apis.data.go.kr/x/y", "http://apis.data.go.kr/x/y"], seen_urls
+
+        tries: list[str] = []
+
+        def flaky(req, timeout=None, context=None):
+            tries.append(req.full_url.split("?", 1)[0])
+            if len(tries) < 3:
+                raise urllib.error.URLError(TimeoutError("timed out"))
+            return FakeResp(200, b"ok")
+
+        urllib.request.urlopen = flaky
+        st, body = http_get_raw_status("https://apis.data.go.kr/x/y", "serviceKey=SECRETKEY", attempts=3, backoff=0)
+        assert st == 200 and len(tries) == 3 and all("https://" in u for u in tries), (st, tries)
+
+        def forbidden(req, timeout=None, context=None):
+            raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b"<OpenAPI_ServiceResponse/>"))
+
+        urllib.request.urlopen = forbidden
+        st, body = http_get_raw_status("https://apis.data.go.kr/x/y", "serviceKey=SECRETKEY", attempts=3, backoff=0)
+        assert st == 403 and "OpenAPI_ServiceResponse" in body, (st, body)
+
+        def always_timeout(req, timeout=None, context=None):
+            raise TimeoutError("timed out")
+
+        urllib.request.urlopen = always_timeout
+        try:
+            http_get_raw_status("https://apis.data.go.kr/x/y", "serviceKey=SECRETKEY123", attempts=2, backoff=0)
+            raise AssertionError("RuntimeError expected")
+        except RuntimeError as e:
+            emsg = str(e)
+            assert "SECRETKEY123" not in emsg and "https://apis.data.go.kr/x/y" in emsg and "timed out" in emsg, emsg
+    finally:
+        urllib.request.urlopen = real_urlopen
+
+    # 활용신청 전(403) 응답은 MolitServiceUnavailable 로 구분되어 해당 유형만 건너뛰게 한다
+    globals()["http_get_status"] = lambda url, params, key, timeout=30: (
+        403,
+        "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>"
+        "<returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>",
+    )
+    try:
+        try:
+            _molit_request_url("K", MOLIT_RH_URLS[0], "41131", "202611", 1, "mhouseNm")
+            raise AssertionError("MolitServiceUnavailable expected")
+        except MolitServiceUnavailable as e:
+            assert "HTTP 403" in str(e) and "SERVICE_KEY_IS_NOT_REGISTERED_ERROR" in str(e), str(e)
+    finally:
+        globals()["http_get_status"] = real_status
+
+    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 3종 매칭·HTTP 재시도·온비드 단독 모드·지오코딩 검증 통과")
     print(json.dumps(apt, ensure_ascii=False, indent=2))
     return 0
 
@@ -2179,21 +2511,42 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     molit_linked = bool(molit_key)
-    trades: list[Trade] = []
+    trades_by_type: dict[str, list[Trade]] = {}
+    molit_type_status: dict[str, str] = {}
+    molit_endpoints: list[str] = []
     if molit_linked:
-        lawd_codes = sorted({ob.sgg_code for ob, _ in candidates if ob.type == "아파트" and ob.sgg_code})
-        if lawd_codes:
-            log(f"[2/5] 국토부 아파트 실거래가 수집 중… 대상 시군구 {len(lawd_codes)}개 · 최근 {args.months}개월")
-            trades = fetch_molit(molit_key, lawd_codes, args.months)
-            log(f"      실거래 {len(trades)}건 · 엔드포인트 {MOLIT_URLS[MOLIT_URL_STATE['idx']].split('/')[-1]}")
-        else:
-            log("[2/5] 국토부 실거래 조회 대상 아파트 물건(시군구 코드 확보)이 없어 건너뜁니다.")
+        log(f"[2/5] 국토부 실거래가 수집 중… 아파트·오피스텔·연립다세대 · 최근 {args.months}개월")
+        for kind, src in MOLIT_TRADE_SOURCES.items():
+            lawd_codes = sorted({ob.sgg_code for ob, _ in candidates if ob.type == kind and ob.sgg_code})
+            if not lawd_codes:
+                molit_type_status[kind] = "no_target"
+                log(f"      {kind}({src['label']}): 대상 시군구 코드 없음 — 건너뜀")
+                continue
+            try:
+                got = fetch_molit(
+                    molit_key, lawd_codes, args.months,
+                    name_tag=src["name_tag"], urls=src["urls"], kind=kind,
+                )
+            except MolitServiceUnavailable as e:
+                # 활용신청 전(403)·미등록 키면 그 유형만 건너뛰고 나머지 유형은 계속 수집한다.
+                molit_type_status[kind] = f"unavailable ({e})"
+                log(f"      {kind}({src['label']}): 실거래 API 미활용/권한없음 — 건너뜀 ({e})")
+                continue
+            trades_by_type[kind] = got
+            idx = MOLIT_URL_STATE.get(kind, 0)
+            endpoint = src["urls"][idx]
+            molit_endpoints.append(endpoint.split("apis.data.go.kr/", 1)[-1])
+            molit_type_status[kind] = "ok"
+            log(
+                f"      {kind}({src['label']}): 시군구 {len(lawd_codes)}개 · 실거래 {len(got)}건 · "
+                f"엔드포인트 {endpoint.split('/')[-1]}"
+            )
     else:
         log("[2/5] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
 
     log("[3/5] 매칭·조립 중…")
     items, counts = assemble(
-        [raw for _, raw in candidates], trades, args.months, args.max_items,
+        [raw for _, raw in candidates], trades_by_type, args.months, args.max_items,
         today=today, molit_linked=molit_linked, max_per_region=args.max_per_region,
     )
     counts["onbid_raw_total"] = len(raws)
@@ -2221,9 +2574,11 @@ def main(argv: list[str] | None = None) -> int:
         if pv["checked"]:
             log(f"[photo] 원본 사진 URL 샘플 HTTP 200 = {pv['ok']}/{pv['checked']}")
 
-    endpoint = MOLIT_URLS[MOLIT_URL_STATE["idx"]] if molit_linked else ""
     doc = build_document(
-        items, counts, args.months, molit_linked, molit_endpoint=endpoint, detail_linked=not args.skip_detail
+        items, counts, args.months, molit_linked,
+        detail_linked=not args.skip_detail,
+        molit_endpoints=molit_endpoints if molit_linked else None,
+        molit_type_status=molit_type_status if molit_linked else None,
     )
     if args.no_geocode:
         log("[5/5] 지오코딩 건너뜀 (--no-geocode)")
