@@ -595,6 +595,7 @@
   .tag.red { background: var(--red-bg); color: var(--red); }
   .tag.blue { background: var(--blue-bg); color: var(--blue); }
   .tag.new { background: var(--green); color: #fff; }
+  .tag.rounds { background: transparent; box-shadow: inset 0 0 0 1px var(--fill-strong); font-weight: 600; }
   .tag[hidden] { display: none; }
 
   .item-title {
@@ -984,6 +985,74 @@
     margin: 0 0 10px;
     font-size: 14px;
     font-weight: 700;
+  }
+
+  /* 예정 공매 차수 표(상세 드로어) */
+  .subcard h3 .count {
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .sched-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sched-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .sched-table th {
+    padding: 0 6px 6px 0;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--quiet);
+    white-space: nowrap;
+  }
+  .sched-table th:last-child, .sched-table td:last-child { text-align: right; padding-right: 0; }
+  .sched-table td {
+    padding: 8px 6px 8px 0;
+    border-top: 1px solid var(--fill-strong);
+    vertical-align: top;
+  }
+  .sched-table tr.is-best td {
+    background: var(--blue-bg);
+    border-top-color: transparent;
+    font-weight: 700;
+  }
+  .sched-table tr.is-best td:first-child {
+    padding-left: 8px;
+    border-radius: 10px 0 0 10px;
+  }
+  .sched-table tr.is-best td:last-child {
+    padding-right: 8px;
+    border-radius: 0 10px 10px 0;
+  }
+  .sched-round {
+    display: inline-block;
+    min-width: 26px;
+    font-weight: 700;
+  }
+  .sched-date { white-space: nowrap; }
+  .sched-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .sched-cur, .sched-best {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sched-cur { background: var(--blue); color: #fff; }
+  .sched-best { background: var(--blue-bg); color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+  .sched-dday { white-space: nowrap; font-weight: 700; }
+  .sched-price { white-space: nowrap; font-weight: 700; }
+  .sched-note {
+    margin: 8px 0 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--quiet);
   }
 
   .bar-row {
@@ -3264,7 +3333,55 @@
     lbLastFocused = null;
   }
 
-  // ── 상세 모달: 면적·감정평가·권리/임대차·유의사항 ──────────
+  // ── 상세 모달: 예정 공매 차수 · 면적·감정평가·권리/임대차·유의사항 ──────────
+  function fmtBidDate(iso) {
+    if (!iso || isNaN(Date.parse(iso))) return '일정 미정';
+    try {
+      const parts = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+        weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date(iso));
+      const get = t => (parts.find(p => p.type === t) || {}).value || '';
+      return `${get('year')}.${get('month')}.${get('day')} (${get('weekday')}) ${get('hour')}:${get('minute')}`;
+    } catch (_e) {
+      return String(iso).slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function buildScheduleSection(item) {
+    const sched = item.schedules || [];
+    if (!sched.length) return '';
+    const multi = sched.length > 1;
+    const minVals = sched.map(s => (s.minBid == null ? Infinity : s.minBid));
+    const bestMin = Math.min(...minVals);
+    const rows = sched.map(s => {
+      const isBest = s.minBid != null && s.minBid === bestMin;
+      const isCur = s.id === item.id;
+      const ddayTxt = s.dday == null ? '—' : `D-${s.dday}`;
+      const badges = `${isCur ? '<span class="sched-cur">현재 표시</span>' : ''}${isBest ? '<span class="sched-best">최저가</span>' : ''}`;
+      return `
+        <tr class="${isBest ? 'is-best' : ''}">
+          <td>
+            <div class="sched-date"><span class="sched-round">${esc(s.round)}차</span>${esc(fmtBidDate(s.bidDate))}</div>
+            ${badges ? `<div class="sched-badges">${badges}</div>` : ''}
+          </td>
+          <td class="sched-dday">${esc(ddayTxt)}</td>
+          <td class="sched-price">${s.minBid == null ? '—' : `${esc(fmtMan(s.minBid))}원`}</td>
+        </tr>`;
+    }).join('');
+    return `
+      <div class="subcard sched-card">
+        <h3>예정 공매 차수 <span class="count">${multi ? `총 ${sched.length}회차 · 최저가 기준` : '1회차'}</span></h3>
+        <div class="sched-scroll">
+          <table class="sched-table">
+            <thead><tr><th>입찰일</th><th>D-day</th><th>최저입찰가</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        ${multi ? '<p class="sched-note">회차가 지날수록 최저입찰가가 내려갑니다. 카드·점수·시뮬레이션은 가장 낮은 최저가 회차(현재 표시) 기준이에요.</p>' : ''}
+      </div>`;
+  }
+
   function buildAreaSection(item) {
     if (!item.areas || !item.areas.length) return '';
     return `
@@ -3538,6 +3655,8 @@
       const ddayTag = item.dday == null
         ? `<span class="tag">기일 미정</span>`
         : `<span class="tag">D-${esc(item.dday)}</span>`;
+      const roundTag = (item.schedules || []).length >= 2
+        ? `<span class="tag rounds">예정 ${esc(item.schedules.length)}회차 · 최저가 기준</span>` : '';
       const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
       const gradeCls = m.grade.toLowerCase();
       const distTxt = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';
@@ -3567,6 +3686,7 @@
                 ${daehangTag}
                 ${overFailTag}
                 ${ddayTag}
+                ${roundTag}
                 <span class="tag">유찰 ${esc(item.fails == null ? 0 : item.fails)}회</span>
                 <span class="tag">${esc(item.type || '기타')}</span>
                 ${marketTag}
@@ -4280,6 +4400,7 @@
         <p class="style-line">항목 점수(0~100): ${bars.map(b => `${esc(b.label)} ${Math.round(b.comp)}`).join(' · ')}</p>
       </div>
 
+      ${buildScheduleSection(item)}
       ${buildAreaSection(item)}
       ${buildAppraisalSection(item)}
       ${buildRightsSection(item)}
@@ -4836,6 +4957,18 @@
   function cleanOptText(v) {
     return (typeof v === 'string' && v.trim()) ? v.trim() : null;
   }
+  function cleanSchedules(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = arr.filter(s => s && typeof s === 'object').map((s, i) => ({
+      id: s.id ? String(s.id) : '',
+      bidDate: (typeof s.bidDate === 'string' && !isNaN(Date.parse(s.bidDate))) ? s.bidDate : null,
+      dday: s.dday == null ? null : Number(s.dday),
+      minBid: s.minBid == null ? null : Number(s.minBid),
+      round: (s.round == null || !isFinite(Number(s.round))) ? i + 1 : Number(s.round)
+    }));
+    out.sort((a, b) => ((a.bidDate ? Date.parse(a.bidDate) : 0) - (b.bidDate ? Date.parse(b.bidDate) : 0)) || (a.round - b.round));
+    return out;
+  }
 
   function normalizeItems(rawItems) {
     return rawItems.map((it, idx) => {
@@ -4880,7 +5013,8 @@
         rightsList: cleanRights(it.rightsList),
         occupancy: cleanOccupancy(it.occupancy),
         useNote: cleanOptText(it.useNote),
-        specialNote: cleanOptText(it.specialNote)
+        specialNote: cleanOptText(it.specialNote),
+        schedules: cleanSchedules(it.schedules)
       };
       item.daehang = analyzeDaehang(item);
       return item;

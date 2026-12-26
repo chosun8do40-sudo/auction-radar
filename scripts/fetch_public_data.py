@@ -47,14 +47,19 @@
     상세 조회가 실패한 물건은 기존 `thumb` 만 유지하고 전체 수집은 계속한다.
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
 
-500건 · 증분 캐시 (2026-12-24 개편)
-  - 목록을 최대 `ONBID_MAX_PAGES`(14)페이지까지 훑어(페이지당 1000건) 지분(alcYn=Y)·상가/토지 등 비주거·마감·기간 밖·
+500건 · 증분 캐시 (2026-12-24 개편, 2026-12-26 중복 회차 제거)
+  - 목록을 최대 `ONBID_MAX_PAGES`(20)페이지까지 훑어(페이지당 1000건) 지분(alcYn=Y)·상가/토지 등 비주거·마감·기간 밖·
     가격 결측을 빼고, **과유찰(유찰 6회 이상 또는 최저가/감정가 30% 미만)을 선정 전에 먼저 제외**한다.
-  - 남은 알짜 주거용(아파트·오피스텔·빌라)에서 최대 `--max-items`(기본 500)건을 유형 쿼터(아파트 우선 최대 40%)와
-    시·도 라운드로빈으로 고른다(`--max-per-region` 기본 0 = 시·도 상한 없음).
+  - 필터를 통과한 후보는 **같은 `caseNo`(물건관리번호) 단위로 묶어 대표 1건만 남긴다**(caseNo가 비면 정규화 제목 키로 폴백).
+    대표는 **최저 `minBid` 회차(동률이면 `bidDate`가 가장 늦은 회차)** 이고, 그 객체에 예정된 모든 회차의
+    `schedules` 배열(`{id, bidDate, dday, minBid, round}` — bidDate 오름차순, round는 1부터)을 붙인다.
+    `isNewToday`는 그룹 내 회차 중 하나라도 오늘 신규·갱신이면 true, `mdfcnDt`/`updatedDate`는 그룹 최신값이다.
+  - 남은 고유 주거용(아파트·오피스텔·빌라)에서 최대 `--max-items`(기본 500)건을 유형 쿼터(아파트 우선 최대 40%)와
+    시·도 라운드로빈으로 고른다(`--max-per-region` 기본 0 = 시·도 상한 없음). 선정 뒤 `id`·`caseNo` 중복 0건과
+    요청 건수 충족을 검증하고, 미달이면 오류로 멈춘다(목록 페이지를 늘려 재실행).
   - 각 물건에 `mdfcnDt`(온비드 수정일시 YYYYMMDDHHMMSS) · `updatedDate` · `isNewToday`(생성일 KST 기준 mdfcnDt[:8]==오늘)를
     저장하고 `meta.counts.new_today` 에 오늘 기준 건수를 남긴다.
-  - **증분 캐시**: 기존 data/properties.json 과 같은 id(cltrMngNo+pbctCdtnNo)에 상세가 이미 채워져 있으면
+  - **증분 캐시**: 기존 data/properties.json 과 같은 id(cltrMngNo+pbctCdtnNo) 또는 같은 caseNo에 상세가 이미 채워져 있으면
     getRlstDtlInf2 를 다시 부르지 않고 기존 상세 필드를 재사용한다(신규·상세실패 물건만 상세 API 조회).
   - **실거래 캐시**(data/trades_cache.json): 국토부 실거래 월별 응답을 캐시해 지난 달은 확정치로 재사용하고 이번 달만 새로 조회한다.
     한 시군구·월이 429/타임아웃 등으로 실패하면 그 항목만 건너뛰거나 기존 캐시 값을 유지하고 수집을 계속한다
@@ -77,6 +82,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import median
@@ -91,7 +97,7 @@ ONBID_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2
 ONBID_PRPT_DIV_CDS = "0002,0003,0004,0005,0006,0007,0008,0010,0011,0013"  # 부동산 재산유형 전체(압류재산 0007 포함)
 ONBID_DSPS_MTHOD_CD = "0001"  # 매각
 ONBID_NUM_ROWS = 1000
-ONBID_MAX_PAGES = 14  # 목록 안전 상한(페이지당 1000건) — 과유찰 제외 후 500건을 넉넉히 확보(약 1.4만건 훑음)
+ONBID_MAX_PAGES = 20  # 목록 안전 상한(페이지당 1000건) — 회차 중복 제거(caseNo) 후에도 500건 고유 물건을 넉넉히 확보(약 2만건 훑음, 고유 후보 약 941건)
 ONBID_BID_STATS = ("0001", "0002")  # 입찰준비중 / 입찰진행중 (0003 입찰마감 제외)
 # 과유찰(초저가) 선필터 기준 — 프런트의 '과유찰·초저가 물건 제외'와 같은 기준으로 선정 전에 먼저 거른다
 OVERFAIL_MAX_FAILS = 6       # 유찰 횟수가 이 값 이상이면 과유찰
@@ -823,18 +829,22 @@ def fetch_details_for_items(
     fetcher: Any = None,
     previous: dict[str, dict[str, Any]] | None = None,
     on_progress: Any = None,
+    previous_by_case: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, int]:
     """각 물건의 물건상세를 조회해 병합. 한 건이 실패해도 전체 수집은 계속하고 통계를 돌려준다.
 
     증분 캐시: previous(기존 properties.json 의 id→레코드)에 같은 물건이 있고 상세가 이미 채워져 있으면
     getRlstDtlInf2 를 다시 부르지 않고 기존 상세 필드(사진·면적·감정평가·임대차·권리)를 재사용한다.
+    previous_by_case(caseNo→레코드)가 주어지면 회차가 바뀌어 id가 다른 대표 물건도 같은 caseNo의 기존 상세를 재사용한다.
     """
     fetch_one = fetcher or onbid_detail_request
     prev = previous if isinstance(previous, dict) else {}
+    prev_case = previous_by_case if isinstance(previous_by_case, dict) else {}
     summary = {
         "detail_ok": 0,
         "detail_fail": 0,
         "detail_cached": 0,
+        "detail_cached_by_case": 0,
         "detail_fetched": 0,
         "with_photos": 0,
         "photos_total": 0,
@@ -854,22 +864,36 @@ def fetch_details_for_items(
             reused = True
         else:
             case_no = str(rec.get("caseNo") or "").strip()
-            pbct = _pbct_cdtn_from_url(rec.get("sourceUrl"))
-            detail: dict[str, Any] | None = None
-            if case_no:
-                try:
-                    detail = fetch_one(service_key, case_no, pbct)
-                except Exception as e:  # noqa: BLE001 — 한 건 실패가 전체 수집을 막지 않게 (기존 thumb 유지)
-                    log(f"[detail] {case_no} 조회 실패({type(e).__name__}) — 기존 썸네일만 유지")
-                    detail = None
-            apply_detail_fields(rec, detail)
-            summary["detail_fetched"] += 1
-            if detail is not None:
-                summary["detail_ok"] += 1
+            alt = prev_case.get(case_no) if case_no else None
+            if alt is None:
+                # previous_by_case 없이 호출된 경우에도 previous 의 같은 caseNo 레코드에서 찾아본다
+                alt = next(
+                    (c for c in prev.values()
+                     if str(c.get("caseNo") or "").strip() == case_no and detail_cache_filled(c)),
+                    None,
+                ) if case_no else None
+            if alt is not None and detail_cache_filled(alt):
+                reuse_detail_fields(rec, alt)
+                summary["detail_cached"] += 1
+                summary["detail_cached_by_case"] += 1
+                reused = True
             else:
-                summary["detail_fail"] += 1
-            if delay and i < total - 1:
-                time.sleep(delay)
+                pbct = _pbct_cdtn_from_url(rec.get("sourceUrl"))
+                detail: dict[str, Any] | None = None
+                if case_no:
+                    try:
+                        detail = fetch_one(service_key, case_no, pbct)
+                    except Exception as e:  # noqa: BLE001 — 한 건 실패가 전체 수집을 막지 않게 (기존 thumb 유지)
+                        log(f"[detail] {case_no} 조회 실패({type(e).__name__}) — 기존 썸네일만 유지")
+                        detail = None
+                apply_detail_fields(rec, detail)
+                summary["detail_fetched"] += 1
+                if detail is not None:
+                    summary["detail_ok"] += 1
+                else:
+                    summary["detail_fail"] += 1
+                if delay and i < total - 1:
+                    time.sleep(delay)
         if rec.get("photos"):
             summary["with_photos"] += 1
             summary["photos_total"] += len(rec["photos"])
@@ -1653,6 +1677,8 @@ class OnbidNorm:
     stat_cd: str = ""
     mdfcn_dt: str | None = None  # 온비드 수정일시 YYYYMMDDHHMMSS
     raw: dict[str, Any] = field(default_factory=dict)
+    # 같은 물건(caseNo)의 예정 입찰 회차들(bidDate 오름차순) — 대표 1건에만 채워진다
+    schedule_group: list["OnbidNorm"] = field(default_factory=list)
 
 
 def normalize_onbid(raw: dict[str, Any]) -> OnbidNorm | None:
@@ -1708,6 +1734,25 @@ def normalize_onbid(raw: dict[str, Any]) -> OnbidNorm | None:
         stat_cd=str(raw.get("pbctStatCd") or "").strip(),
         mdfcn_dt=clean_mdfcn_dt(raw.get("mdfcnDt")),
         raw=raw,
+    )
+
+
+def case_group_key(ob: OnbidNorm) -> str:
+    """같은 물건의 여러 회차 행을 하나로 묶는 키 — caseNo(물건관리번호) 우선, 비어 있을 때만 정규화 제목으로 폴백."""
+    case_no = (ob.case_no or "").strip()
+    if case_no:
+        return f"case:{case_no}"
+    return "title:" + re.sub(r"\s+", " ", ob.title or "").strip().lower()
+
+
+def pick_group_representative(members: list[tuple[OnbidNorm, dict[str, Any]]]) -> tuple[OnbidNorm, dict[str, Any]]:
+    """회차 그룹의 대표 1건 — 최저 minBid가 가장 낮은 회차(동률이면 bidDate가 가장 나중 회차)."""
+    return min(
+        members,
+        key=lambda m: (
+            m[0].min_bid_man if m[0].min_bid_man is not None else 10**12,
+            -(m[0].bid_end.timestamp() if m[0].bid_end else 0.0),
+        ),
     )
 
 
@@ -1807,6 +1852,21 @@ def build_record(
     if dday < 0 or dday > 60:
         return None, "period"
 
+    # 같은 물건(caseNo)의 예정 회차 전체 — 대표 1건에 schedules 로 붙인다(bidDate 오름차순, round는 1부터)
+    group = [g for g in (ob.schedule_group or []) if g.bid_end is not None]
+    if not any(g.id == ob.id for g in group):
+        group.append(ob)
+    group.sort(key=lambda g: (g.bid_end.timestamp() if g.bid_end else float("inf"), g.id))
+    schedules: list[dict[str, Any]] = []
+    for idx, g in enumerate(group, start=1):
+        schedules.append({
+            "id": g.id,
+            "bidDate": g.bid_end.isoformat() if g.bid_end else None,
+            "dday": (g.bid_end.date() - today).days if g.bid_end else None,
+            "minBid": g.min_bid_man,
+            "round": idx,
+        })
+
     market: int | None = None
     vol: float | None = None
     market_basis = "appraisal"
@@ -1833,7 +1893,11 @@ def build_record(
 
     note = f"온비드 공매 · {_ratio_note(ob)} · 유찰 {ob.fails}회 · {tail} · 권리관계·점유는 원문 공고문·현황조사서로 확인 필요"
 
-    is_new_today = bool(ob.mdfcn_dt and ob.mdfcn_dt[:8] == today_kst_str(today))
+    # 그룹(회차들) 기준: 하나라도 오늘 신규·갱신이면 true, mdfcnDt는 가장 최신 값
+    today_str = today_kst_str(today)
+    is_new_today = any(bool(g.mdfcn_dt and g.mdfcn_dt[:8] == today_str) for g in group)
+    mdfcn_values = [g.mdfcn_dt for g in group if g.mdfcn_dt]
+    mdfcn_dt = max(mdfcn_values) if mdfcn_values else ob.mdfcn_dt
     return {
         "id": ob.id,
         "region": ob.region,
@@ -1842,9 +1906,10 @@ def build_record(
         "title": ob.title,
         "addr": ob.addr,
         "type": ob.type,
-        "mdfcnDt": ob.mdfcn_dt,          # 온비드 공고 수정일시(YYYYMMDDHHMMSS) — '오늘 신규·갱신' 판단 기준
-        "updatedDate": mdfcn_iso(ob.mdfcn_dt),
-        "isNewToday": is_new_today,       # 생성 시점(오늘 KST) 기준 mdfcnDt[:8] == 오늘
+        "mdfcnDt": mdfcn_dt,             # 온비드 공고 수정일시(YYYYMMDDHHMMSS) — '오늘 신규·갱신' 판단 기준(그룹 최신)
+        "updatedDate": mdfcn_iso(mdfcn_dt),
+        "isNewToday": is_new_today,       # 그룹 내 회차 중 하나라도 오늘 신규·갱신이면 true
+        "schedules": schedules,           # 예정 공매 차수(입찰일 오름차순) — 최저가 회차가 대표
         "lat": None,  # 온비드 목록 API는 좌표 미제공 → 지오코딩 모듈이 채운다
         "lng": None,
         "coordBasis": None,  # address / dong / sigungu / province (지오코딩 해석 기준)
@@ -1933,8 +1998,8 @@ def pick_candidates(
         d = (ob.bid_end.date() - today).days
         return d if 0 <= d <= 60 else None
 
-    # (정렬키, 물건, 원본) — 정렬키: (오늘 갱신 우선, 최저가/감정가 비율 낮은 순, 매각기일 임박 순)
-    eligible: dict[str, dict[str, list[tuple[tuple[int, float, int], OnbidNorm, dict[str, Any]]]]] = {}
+    # 필터를 통과한 후보 행 (물건, 원본) — 이후 caseNo 단위로 묶어 대표 1건만 남긴다
+    rows: list[tuple[OnbidNorm, dict[str, Any]]] = []
     today_str = today_kst_str(today)
     for raw in raws:
         if str(raw.get("alcYn") or "").strip().upper() == "Y":  # 지분물건 제외
@@ -1959,10 +2024,33 @@ def pick_candidates(
         if is_overfail_values(ob.fails, ob.price_ratio):  # 과유찰·초저가 선필터
             st["skipped_overfail"] += 1
             continue
-        ratio = ob.price_ratio if ob.price_ratio is not None else 1.0
-        fresh = 0 if (ob.mdfcn_dt and ob.mdfcn_dt[:8] == today_str) else 1  # 오늘 신규·갱신은 같은 구역 안에서 먼저
-        eligible.setdefault(ob.type, {}).setdefault(ob.region or "기타", []).append(((fresh, ratio, -d), ob, raw))
+        rows.append((ob, raw))
 
+    # 중복 회차 제거: 같은 물건(caseNo)의 1차~N차 예정 입찰 회차를 하나로 묶는다(caseNo가 비면 정규화 제목으로 폴백).
+    # 상위 max_items 슬라이싱(쿼터·라운드로빈) 전에 묶어 회차가 자리를 차지하지 않게 한다.
+    by_case: dict[str, list[tuple[OnbidNorm, dict[str, Any]]]] = {}
+    for ob, raw in rows:
+        by_case.setdefault(case_group_key(ob), []).append((ob, raw))
+
+    # (정렬키, 물건, 원본) — 정렬키: (오늘 갱신 우선, 최저가/감정가 비율 낮은 순, 매각기일 임박 순)
+    eligible: dict[str, dict[str, list[tuple[tuple[int, float, int], OnbidNorm, dict[str, Any]]]]] = {}
+    for members in by_case.values():
+        rep_ob, rep_raw = pick_group_representative(members)
+        # 예정된 모든 회차(bidDate 오름차순) — 대표 1건의 schedules로 실린다
+        ordered = sorted(
+            (m_ob for m_ob, _ in members),
+            key=lambda o: (o.bid_end.timestamp() if o.bid_end else float("inf"), o.id),
+        )
+        rep_ob.schedule_group = ordered
+        fresh = 0 if any(o.mdfcn_dt and o.mdfcn_dt[:8] == today_str for o in ordered) else 1  # 오늘 신규·갱신은 같은 구역 안에서 먼저
+        ratio = rep_ob.price_ratio if rep_ob.price_ratio is not None else 1.0
+        d_rep = (rep_ob.bid_end.date() - today).days if rep_ob.bid_end else 0
+        eligible.setdefault(rep_ob.type, {}).setdefault(rep_ob.region or "기타", []).append(((fresh, ratio, -d_rep), rep_ob, rep_raw))
+
+    st["eligible_rows_pre_dedup"] = len(rows)
+    st["unique_properties"] = len(by_case)
+    st["skipped_duplicate_rounds"] = len(rows) - len(by_case)
+    st["multi_round_properties"] = sum(1 for m in by_case.values() if len(m) > 1)
     avail = {t: sum(len(lst) for lst in eligible.get(t, {}).values()) for t in RESIDENTIAL_TYPE_ORDER}
     st["eligible_residential"] = sum(avail.values())
     st["eligible_by_type"] = dict(avail)
@@ -2046,11 +2134,13 @@ def assemble(
     today: dt.date | None = None,
     molit_linked: bool | None = None,
     max_per_region: int = 8,
+    schedule_groups: dict[str, list[OnbidNorm]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """온비드 원본 + (선택) 국토부 실거래 → 프런트엔드 items 로 조립.
 
     trades: list[Trade] (아파트로 간주) 또는 {'아파트'|'오피스텔'|'빌라': list[Trade]} —
     유형별 단지명 매칭은 해당 유형의 실거래 인덱스에서만 찾는다.
+    schedule_groups: {대표 물건 id: 예정 회차 목록} — pick_candidates의 caseNo 그룹 결과를 받아 schedules로 싣는다.
     """
     today = today or now_kst().date()
     if isinstance(trades, dict):
@@ -2077,12 +2167,19 @@ def assemble(
         "emitted": 0,
         "new_today": 0,
         "mdfcn_missing": 0,
+        "with_schedules": 0,
+        "multi_round_items": 0,
+        "unique_case_no": 0,
+        "unique_titles": 0,
+        "duplicate_titles": 0,
     }
     records: list[dict[str, Any]] = []
     for raw in onbid_raws:
         ob = normalize_onbid(raw)
         if ob is None:
             continue
+        if schedule_groups and schedule_groups.get(ob.id):
+            ob.schedule_group = schedule_groups[ob.id]
         if ob.stat_cd and ob.stat_cd not in ONBID_BID_STATS:
             counts["skipped_closed_stat"] += 1
             continue
@@ -2127,6 +2224,12 @@ def assemble(
     counts["regions"] = len(region_counts)
     counts["new_today"] = sum(1 for r in picked if r.get("isNewToday"))
     counts["mdfcn_missing"] = sum(1 for r in picked if not r.get("mdfcnDt"))
+    counts["with_schedules"] = sum(1 for r in picked if r.get("schedules"))
+    counts["multi_round_items"] = sum(1 for r in picked if len(r.get("schedules") or []) > 1)
+    counts["unique_case_no"] = len({(r.get("caseNo") or "").strip() for r in picked})
+    title_counts = Counter((r.get("title") or "").strip() for r in picked)
+    counts["unique_titles"] = len(title_counts)
+    counts["duplicate_titles"] = sum(c - 1 for c in title_counts.values() if c > 1)
     return picked, counts
 
 
@@ -2730,6 +2833,41 @@ def self_test() -> int:
     assert old_counts["new_today"] == 0 and old_items[0]["isNewToday"] is False, old_counts
     assert old_items[0]["updatedDate"] == "2025-01-01T09:00:00+09:00", old_items[0]
 
+    # 중복 회차 제거: 같은 caseNo의 예정 입찰 회차들은 대표 1건(최저 minBid, 동률이면 늦은 bidDate)으로 묶고 schedules를 단다
+    d5 = (today + dt.timedelta(days=5)).strftime("%Y%m%d%H%M")
+    d7 = (today + dt.timedelta(days=7)).strftime("%Y%m%d%H%M")
+    d9 = (today + dt.timedelta(days=9)).strftime("%Y%m%d%H%M")
+    r1 = dict(ok_raw, pbctCdtnNo="9000011", lowstBidPrcIndctCont="260000000", cltrBidEndDt=d5, mdfcnDt="20261201090000")
+    r3 = dict(ok_raw, pbctCdtnNo="9000013", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d7, mdfcnDt="20261201090000")  # 최저가 동률·더 이른 회차
+    r2 = dict(ok_raw, pbctCdtnNo="9000012", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d9, mdfcnDt=today_str + "070000")  # 최저가 동률·가장 늦은 회차 → 대표
+    other = dict(ok_raw, cltrMngNo="2026-0100-000014", pbctCdtnNo="9000014", cltrBidEndDt=d5, mdfcnDt="20261201090000")
+    dupe_stats: dict[str, Any] = {}
+    dupe_pk = pick_candidates([r1, r3, r2, other], today, max_items=10, max_per_region=0, stats=dupe_stats)
+    assert sorted(ob.case_no for ob, _ in dupe_pk) == ["2026-0100-000009", "2026-0100-000014"], dupe_pk
+    assert dupe_stats["eligible_rows_pre_dedup"] == 4 and dupe_stats["unique_properties"] == 2, dupe_stats
+    assert dupe_stats["skipped_duplicate_rounds"] == 2 and dupe_stats["multi_round_properties"] == 1, dupe_stats
+    sg = {ob.id: ob.schedule_group for ob, _ in dupe_pk if len(ob.schedule_group) > 1}
+    dupe_items, dupe_counts = assemble(
+        [r for _, r in dupe_pk], [], months=2, max_items=10, today=today,
+        molit_linked=False, max_per_region=0, schedule_groups=sg,
+    )
+    rep = next(r for r in dupe_items if r["caseNo"] == "2026-0100-000009")
+    assert rep["id"] == "onbid-2026-0100-000009-9000012" and rep["minBid"] == 20800, rep
+    assert [s["round"] for s in rep["schedules"]] == [1, 2, 3], rep["schedules"]
+    assert [s["minBid"] for s in rep["schedules"]] == [26000, 20800, 20800] and [s["dday"] for s in rep["schedules"]] == [5, 7, 9], rep["schedules"]
+    assert rep["schedules"][2]["id"] == "onbid-2026-0100-000009-9000012" and rep["schedules"][0]["bidDate"].endswith("+09:00"), rep["schedules"]
+    assert rep["isNewToday"] is True and rep["mdfcnDt"] == today_str + "070000", rep  # 그룹 내 오늘 갱신(대표) + 가장 최신 mdfcnDt
+    other_it = next(r for r in dupe_items if r["caseNo"] == "2026-0100-000014")
+    assert len(other_it["schedules"]) == 1 and other_it["schedules"][0]["round"] == 1 and other_it["isNewToday"] is False, other_it
+    assert dupe_counts["with_schedules"] == 2 and dupe_counts["multi_round_items"] == 1, dupe_counts
+    # 제목 중복은 합치지 않고 점검 수치로만 남긴다(다른 caseNo면 다른 물건) — 여기서는 other가 같은 제목이라 1건
+    assert dupe_counts["unique_case_no"] == 2 and dupe_counts["unique_titles"] == 1 and dupe_counts["duplicate_titles"] == 1, dupe_counts
+    # caseNo가 비어 있을 때만 정규화 제목 키로 폴백
+    _nt = dict(id="x", title="제목  A ", addr="", region=None, sgg_code=None, type="빌라", appraisal_man=1,
+               min_bid_man=1, bid_end=None, fails=0, area_sqm=None, court="", case_no="", source_url=None, price_ratio=None)
+    assert case_group_key(OnbidNorm(**_nt)) == case_group_key(OnbidNorm(**dict(_nt, id="y", title="제목 a"))) == "title:제목 a"
+    assert case_group_key(OnbidNorm(**dict(_nt, case_no="2026-0100-000009"))) == "case:2026-0100-000009"
+
     # 증분 상세 캐시: 이미 상세가 채워진 물건은 fetcher 호출 없이 기존 상세 필드를 재사용한다
     cached_rec = dict(pk0)
     cached_rec.update({"photos": photos, "areas": areas, "appraisals": ap, "leases": le,
@@ -2758,6 +2896,17 @@ def self_test() -> int:
         previous={fresh2[0]["id"]: legacy_ok, fresh2[1]["id"]: legacy_fail},
     )
     assert c_sum2["detail_cached"] == 1 and c_sum2["detail_fetched"] == 1 and inc_calls == [old_items[0]["caseNo"]], (c_sum2, inc_calls)
+    # 회차가 바뀌어 id가 달라도 같은 caseNo의 기존 상세는 재사용한다(중복 회차 제거 뒤 대표 회차가 바뀌어도 API 재호출 없음)
+    prev_other_round = dict(cached_rec, id="onbid-2026-0100-000009-9999999")
+    fresh3 = [dict(pk0)]
+    inc_calls.clear()
+    c_sum3 = fetch_details_for_items(
+        fresh3, "TESTKEY", delay=0, fetcher=counting_fetch,
+        previous={prev_other_round["id"]: prev_other_round},
+        previous_by_case={pk0["caseNo"]: prev_other_round},
+    )
+    assert c_sum3["detail_cached"] == 1 and c_sum3["detail_cached_by_case"] == 1 and c_sum3["detail_fetched"] == 0, c_sum3
+    assert inc_calls == [] and fresh3[0]["photos"] == photos and fresh3[0]["leaseCount"] == 2, (inc_calls, fresh3[0])
 
     # 실거래 캐시: 지난 달은 캐시 재사용, 이번 달은 매번 새로 조회, 일시 오류는 그 시군구·월만 건너뛰되 캐시 값 유지
     ymds_test = recent_trade_months(3)
@@ -2906,8 +3055,47 @@ def load_previous_items(path: Path) -> dict[str, dict[str, Any]]:
 
 PICK_STAT_KEYS = (
     "skipped_equity", "skipped_not_residential", "skipped_closed_stat", "skipped_no_price",
-    "skipped_period", "skipped_overfail", "eligible_residential",
+    "skipped_period", "skipped_overfail", "eligible_rows_pre_dedup", "skipped_duplicate_rounds",
+    "unique_properties", "multi_round_properties", "eligible_residential",
 )
+
+
+def validate_items(items: list[dict[str, Any]], max_items: int, onbid_pages: int | None = None) -> dict[str, int]:
+    """중복 회차 제거 결과 점검 — id·caseNo 중복은 0이어야 하고, 요청 건수를 채웠는지 출력·확인한다."""
+    ids = Counter(str(r.get("id") or "") for r in items)
+    cases = Counter(str(r.get("caseNo") or "").strip() for r in items if str(r.get("caseNo") or "").strip())
+    titles = Counter(str(r.get("title") or "").strip() for r in items)
+    dup_ids = sorted(k for k, v in ids.items() if v > 1)
+    dup_cases = sorted(k for k, v in cases.items() if v > 1)
+    dup_title_rows = sum(v - 1 for v in titles.values() if v > 1)
+    with_schedules = sum(1 for r in items if r.get("schedules"))
+    multi_round = sum(1 for r in items if len(r.get("schedules") or []) > 1)
+    summary = {
+        "items": len(items),
+        "unique_ids": len(ids),
+        "unique_case_no": len(cases),
+        "unique_titles": len(titles),
+        "duplicate_ids": len(dup_ids),
+        "duplicate_case_no": len(dup_cases),
+        "duplicate_title_rows": dup_title_rows,
+        "with_schedules": with_schedules,
+        "multi_round_items": multi_round,
+    }
+    log(
+        f"      [검증] items={len(items)}/{max_items} · 고유 id={len(ids)} · 고유 caseNo={len(cases)} "
+        f"(caseNo 중복 {len(dup_cases)}건) · 고유 title={len(titles)} (title 중복 {dup_title_rows}건) · "
+        f"schedules 보유 {with_schedules}건(2회차 이상 {multi_round}건)"
+    )
+    if dup_ids or dup_cases:
+        raise RuntimeError(
+            f"중복 물건이 남아 있습니다 — id 중복 {len(dup_ids)}건, caseNo 중복 {len(dup_cases)}건"
+        )
+    if max_items and len(items) < max_items:
+        pages_hint = f" --onbid-pages를 {onbid_pages}보다 늘려" if onbid_pages else " --onbid-pages를 늘려"
+        raise RuntimeError(
+            f"요청 {max_items}건보다 적은 {len(items)}건만 채워졌습니다 —{pages_hint} 다시 확인하세요"
+        )
+    return summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3045,9 +3233,13 @@ def main(argv: list[str] | None = None) -> int:
         log("[2/5] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
 
     log("[3/5] 매칭·조립 중…")
+    schedule_groups = {
+        ob.id: ob.schedule_group for ob, _ in candidates if ob.schedule_group and len(ob.schedule_group) > 1
+    }
     items, counts = assemble(
         [raw for _, raw in candidates], trades_by_type, args.months, args.max_items,
         today=today, molit_linked=molit_linked, max_per_region=args.max_per_region,
+        schedule_groups=schedule_groups,
     )
     counts["onbid_raw_total"] = len(raws)
     counts["onbid_pages"] = args.onbid_pages
@@ -3062,13 +3254,23 @@ def main(argv: list[str] | None = None) -> int:
     if not items:
         print("[안내] 조건을 만족하는 물건이 0건이라 기존 데이터를 유지합니다.")
         return 0
+    validate_items(items, args.max_items, args.onbid_pages)
 
     # ── [4/5] 물건상세 — 증분 캐시(기존 상세가 채워진 물건은 API 재호출 생략) ──
     prev_items = load_previous_items(args.out)
+    prev_by_case: dict[str, dict[str, Any]] = {}
+    for _it in prev_items.values():
+        _cn = str(_it.get("caseNo") or "").strip()
+        if _cn and _cn not in prev_by_case and detail_cache_filled(_it):
+            prev_by_case[_cn] = _it
     if args.skip_detail:
         log("[4/5] 물건상세 조회 건너뜀 (--skip-detail)")
     else:
-        reusable = sum(1 for it in items if detail_cache_filled(prev_items.get(str(it.get("id") or ""))))
+        reusable = sum(
+            1 for it in items
+            if detail_cache_filled(prev_items.get(str(it.get("id") or "")))
+            or detail_cache_filled(prev_by_case.get(str(it.get("caseNo") or "").strip()))
+        )
         log(
             f"[4/5] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건"
             f" · 기존 상세 재사용 {reusable}건 · 신규 조회 {len(items) - reusable}건(간격 {args.detail_delay}s)"
@@ -3090,12 +3292,14 @@ def main(argv: list[str] | None = None) -> int:
                 ))
 
         d_sum = fetch_details_for_items(
-            items, onbid_key, delay=args.detail_delay, previous=prev_items, on_progress=_detail_progress
+            items, onbid_key, delay=args.detail_delay, previous=prev_items,
+            on_progress=_detail_progress, previous_by_case=prev_by_case,
         )
         counts.update(d_sum)
         log(
             f"      상세 신규조회={d_sum['detail_fetched']}(성공={d_sum['detail_ok']} 실패={d_sum['detail_fail']}) · "
-            f"캐시재사용={d_sum['detail_cached']} · 사진={d_sum['with_photos']}건(총 {d_sum['photos_total']}장) · "
+            f"캐시재사용={d_sum['detail_cached']}(caseNo 재사용 {d_sum['detail_cached_by_case']}) · "
+            f"사진={d_sum['with_photos']}건(총 {d_sum['photos_total']}장) · "
             f"면적={d_sum['with_areas']} · 감정평가={d_sum['with_appraisals']} · 임대차={d_sum['with_leases']} · "
             f"권리={d_sum['with_rights']} · 점유={d_sum['with_occupancy']}"
         )
