@@ -4542,10 +4542,11 @@
         <p class="style-line">항목 점수(0~100): ${bars.map(b => `${esc(b.label)} ${Math.round(b.comp)}`).join(' · ')}</p>
       </div>
 
+      ${buildBuildingSection(item)}
+
       ${buildScheduleSection(item)}
       ${buildAreaSection(item)}
       ${buildAppraisalSection(item)}
-      ${buildBuildingSection(item)}
       ${buildRightsSection(item)}
       ${buildNotesSection(item)}
 
