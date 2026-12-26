@@ -144,6 +144,31 @@ MOLIT_URL_STATE: dict[str, int] = {k: 0 for k in MOLIT_TRADE_SOURCES}
 MOLIT_NUM_ROWS = 1000
 MOLIT_MAX_PAGES = 3
 
+# ── 건축물대장(국토교통부 건축HUB) 상수 — 세대수(아파트)·호수(오피스텔) 표시 + 15+10점 배점용 ──
+# 같은 공공데이터포털 인증키(MOLIT_API_KEY, 없으면 BLDG_API_KEY)로 호출한다.
+BLDG_API_RECAP_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrRecapTitleInfo"  # 총괄표제부(단지 전체)
+BLDG_API_TITLE_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"        # 표제부(건물별)
+BLDG_API_SOURCE = "molit:1613000/BldRgstHubService/getBrTitleInfo"
+BLDG_NUM_ROWS = 100
+BLDG_FETCH_DELAY = 0.06          # 건축물대장 조회 간격(초)
+BLDG_NOT_FOUND_TTL_DAYS = 7      # '대장에 세대/호수 없음'은 7일 뒤 다시 조회 — 실패·미전파를 영구 고착시키지 않는다
+DEFAULT_BLDG_CACHE = ROOT / "data" / "building_cache.json"
+DEFAULT_BJDONG_MAP = ROOT / "data" / "bjdong_codes.json"
+# 규모 등급 — (하한 세대/호수, 10점 환산 점수, 등급 라벨). 위에서부터 처음 만족하는 구간을 쓴다.
+APT_SIZE_GRADES = ((1000, 10.0, "대단지"), (500, 8.5, "양호"), (300, 6.5, "보통"), (100, 4.0, "소규모"), (0, 1.5, "나홀로"))
+OFFI_SIZE_GRADES = ((300, 10.0, "대단지"), (150, 8.5, "양호"), (100, 6.5, "보통"), (50, 4.0, "소규모"), (0, 1.5, "나홀로"))
+SIZE_NEUTRAL_SCORE = 6.5          # 빌라·다세대 또는 건축물대장 미확인 → 감점 없는 중립(보통과 같은 6.5/10)
+VOLUME_WEIGHT = 25                # 기존 '거래량·환금성' 25점을 내부 분할: 실거래량 15 + 세대수·규모 10
+VOLUME_TRADE_SHARE = 15
+VOLUME_SIZE_SHARE = 10
+# 온비드가 쓰는 옛 시·도 명칭이 법정동코드 표의 현재 명칭과 다를 때의 별칭
+PROVINCE_ALIASES = {
+    "강원도": "강원특별자치도",
+    "전라북도": "전북특별자치도",
+    "전라남도": "전남광주통합특별시",
+    "광주광역시": "전남광주통합특별시",
+}
+
 # ── 지오코딩 상수 (무료·키 불필요: OpenStreetMap Nominatim) ──────────────────
 DEFAULT_GEOCODE_CACHE = ROOT / "data" / "geocode_cache.json"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -1908,6 +1933,8 @@ def build_record(
     is_new_today = any(bool(g.mdfcn_dt and g.mdfcn_dt[:8] == today_str) for g in group)
     mdfcn_values = [g.mdfcn_dt for g in group if g.mdfcn_dt]
     mdfcn_dt = max(mdfcn_values) if mdfcn_values else ob.mdfcn_dt
+    # 건축물대장 조회 키(PNU 19자리) — ltnoPnu 우선, 없으면 주소·지번에서 유도. enrich_buildings가 _parcel을 뺀다.
+    parcel = parcel_from_raw(ob.raw, ob.title)
     return {
         "id": ob.id,
         "region": ob.region,
@@ -1916,6 +1943,13 @@ def build_record(
         "title": ob.title,
         "addr": ob.addr,
         "type": ob.type,
+        "pnu": parcel["pnu"] if parcel else None,
+        "_parcel": parcel,
+        "_loc": {
+            "sdnm": str(ob.raw.get("lctnSdnm") or "").strip(),
+            "sggnm": str(ob.raw.get("lctnSggnm") or "").strip(),
+            "emd": str(ob.raw.get("lctnEmdNm") or "").strip(),
+        },
         "mdfcnDt": mdfcn_dt,             # 온비드 공고 수정일시(YYYYMMDDHHMMSS) — '오늘 신규·갱신' 판단 기준(그룹 최신)
         "updatedDate": mdfcn_iso(mdfcn_dt),
         "isNewToday": is_new_today,       # 그룹 내 회차 중 하나라도 오늘 신규·갱신이면 true
@@ -2249,6 +2283,7 @@ def build_document(
     detail_linked: bool = False,
     molit_endpoints: list[str] | None = None,
     molit_type_status: dict[str, str] | None = None,
+    bldg_linked: bool = False,
 ) -> dict[str, Any]:
     if molit_endpoints:
         molit_srcs = [f"molit:{s}" for s in molit_endpoints]
@@ -2263,6 +2298,10 @@ def build_document(
     onbid_sources = ["onbid:B010003/OnbidRlstListSrvc2/getRlstCltrList2"]
     if detail_linked:
         onbid_sources.append("onbid:B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2")
+    bldg_srcs = [
+        "molit:1613000/BldRgstHubService/getBrRecapTitleInfo",
+        "molit:1613000/BldRgstHubService/getBrTitleInfo",
+    ] if bldg_linked else []
     if molit_linked:
         source_note = (
             "온비드(한국자산관리공사) 부동산 공매 물건목록 + 국토교통부 매매 실거래가(아파트·오피스텔·연립다세대) 자료 기반. "
@@ -2289,7 +2328,8 @@ def build_document(
                 else "실시간 온비드 공매 연동 · 실거래가 API 연결 대기"
             ),
             "generator": "scripts/fetch_public_data.py",
-            "sources": onbid_sources + molit_srcs,
+            "bldg_linked": bool(bldg_linked),
+            "sources": onbid_sources + molit_srcs + bldg_srcs,
             "assumptions": ASSUMPTIONS,
             "trade_months": months,
             "counts": counts,
@@ -2304,6 +2344,495 @@ def write_json_atomic(path: Path, doc: dict[str, Any]) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 건축물대장(건축HUB) — 세대수(아파트)·호수(오피스텔) · 건물 상세 · 규모 점수
+# ──────────────────────────────────────────────────────────────────────────
+def size_grade(item_type: str, count: Any) -> tuple[float, str] | None:
+    """세대수/호수 → (10점 환산 점수, 등급 라벨). 아파트·오피스텔이 아니거나 값이 없으면 None."""
+    try:
+        c = int(count)
+    except (TypeError, ValueError):
+        return None
+    if c <= 0:
+        return None
+    table = APT_SIZE_GRADES if item_type == "아파트" else OFFI_SIZE_GRADES if item_type == "오피스텔" else None
+    if not table:
+        return None
+    for low, score, label in table:
+        if c >= low:
+            return float(score), label
+    return None
+
+
+def size_score10(item_type: str, count: Any) -> float:
+    """규모 점수(10점 만점). 빌라·다세대 또는 미확인은 감점 없는 중립 6.5점."""
+    g = size_grade(item_type, count)
+    return g[0] if g else SIZE_NEUTRAL_SCORE
+
+
+def volume_scale_split(volume_score_100: Any, size_score10_value: Any, volume_weight: Any = VOLUME_WEIGHT) -> tuple[float, float, float, float]:
+    """기존 '거래량·환금성' 항목을 실거래량(15) + 세대수·규모(10) 비율로 나눈 기여점.
+
+    반환: (실거래량 기여점, 규모 기여점, 실거래량 배점, 규모 배점).
+    밸런스형(volume_weight=25)이면 실거래량 x.x/15 · 세대수(호수) y.y/10, 합계는 기존 25점과 동일하다.
+    """
+    w = max(0.0, float(volume_weight))
+    trade_w = w * VOLUME_TRADE_SHARE / VOLUME_WEIGHT
+    size_w = w * VOLUME_SIZE_SHARE / VOLUME_WEIGHT
+    vs = max(0.0, min(100.0, float(volume_score_100 or 0)))
+    ss = max(0.0, min(10.0, float(size_score10_value if size_score10_value is not None else SIZE_NEUTRAL_SCORE)))
+    return vs * trade_w / 100.0, ss * size_w / 10.0, trade_w, size_w
+
+
+def norm_region_key(s: Any) -> str:
+    return re.sub(r"\s+", "", str(s or ""))
+
+
+_BJDONG_MAP_CACHE: dict[str, str] | None = None
+
+
+def load_bjdong_map(path: Path = DEFAULT_BJDONG_MAP) -> dict[str, str]:
+    """법정동명(공백 제거) → 법정동코드 10자리(시군구 5 + 읍면동 5) 표. 없으면 빈 맵."""
+    global _BJDONG_MAP_CACHE
+    p = Path(path)
+    if p == DEFAULT_BJDONG_MAP and _BJDONG_MAP_CACHE is not None:
+        return _BJDONG_MAP_CACHE
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        codes = doc.get("codes") if isinstance(doc, dict) else None
+        out = {
+            str(k): str(v) for k, v in (codes or {}).items()
+            if str(v).isdigit() and len(str(v)) == 10
+        }
+    except (OSError, json.JSONDecodeError):
+        out = {}
+    if p == DEFAULT_BJDONG_MAP:
+        _BJDONG_MAP_CACHE = out
+    return out
+
+
+def parse_jibun_from_title(title: str, emd_name: str) -> tuple[str, str, str] | None:
+    """제목 '…읍면동 [리] 123-4 …'에서 (platGbCd, bun 4자리, ji 4자리). 지번은 첫 숫자 토큰."""
+    t = str(title or "")
+    emd = str(emd_name or "").strip()
+    if not emd:
+        return None
+    idx = t.find(emd)
+    if idx < 0:
+        return None
+    seg = t[idx + len(emd):]
+    m = re.match(r"\s+(?:[가-힣]+리)\s+(?=(?:산\s?)?\d)", seg)
+    seg = seg[m.end():] if m else seg.lstrip()
+    mm = re.match(r"(산\s?)?(\d+)(?:-(\d+))?", seg)
+    if not mm:
+        return None
+    try:
+        bun = int(mm.group(2))
+        ji = int(mm.group(3) or 0)
+    except ValueError:
+        return None
+    if bun > 9999 or ji > 9999:
+        return None
+    return ("1" if mm.group(1) else "0", f"{bun:04d}", f"{ji:04d}")
+
+
+def parcel_from_pnu_str(pnu: Any) -> dict[str, str] | None:
+    s = str(pnu or "").strip()
+    if len(s) != 19 or not s.isdigit():
+        return None
+    return {
+        "pnu": s, "sigunguCd": s[0:5], "bjdongCd": s[5:10], "platGbCd": s[10],
+        "bun": s[11:15], "ji": s[15:19],
+        "key": f"{s[0:5]}|{s[5:10]}|{s[10]}|{s[11:15]}|{s[15:19]}", "source": "pnu",
+    }
+
+
+def parcel_from_raw(
+    raw: dict[str, Any] | None, title: str, bjdong_map: dict[str, str] | None = None, addr_text: str | None = None
+) -> dict[str, str] | None:
+    """물건 주소 → 건축물대장 조회 키(sigunguCd·bjdongCd·platGbCd·bun·ji 4자리).
+
+    온비드 ltnoPnu(19자리: 시군구5+법정동5+대지구분1+번4+지4)를 우선 쓰고,
+    비어 있으면 시·도+시군구+읍면동을 법정동코드 표(data/bjdong_codes.json)에서 찾아 지번과 합친다.
+    지번은 addr_text(온비드 상세의 지번주소 zadrNm 등)가 있으면 그쪽, 없으면 물건 제목에서 읽는다.
+    """
+    r = raw or {}
+    p = parcel_from_pnu_str(r.get("ltnoPnu"))
+    if p:
+        return p
+    sido = str(r.get("lctnSdnm") or "").strip()
+    sgg = str(r.get("lctnSggnm") or "").strip()
+    emd = str(r.get("lctnEmdNm") or "").strip()
+    if not (sido and sgg and emd):
+        return None
+    bmap = bjdong_map if bjdong_map is not None else load_bjdong_map()
+    code = bmap.get(norm_region_key(sido + sgg + emd))
+    if not code:
+        alt = PROVINCE_ALIASES.get(sido, sido)
+        if alt != sido:
+            code = bmap.get(norm_region_key(alt + sgg + emd))
+    if not code:
+        return None
+    jibun = parse_jibun_from_title(addr_text or title, emd)
+    if not jibun:
+        return None
+    sg, bj = code[:5], code[5:10]
+    pg, bun, ji = jibun
+    return {
+        "pnu": sg + bj + pg + bun + ji, "sigunguCd": sg, "bjdongCd": bj, "platGbCd": pg,
+        "bun": bun, "ji": ji, "key": f"{sg}|{bj}|{pg}|{bun}|{ji}", "source": "addr",
+    }
+
+
+def resolve_missing_parcels(
+    items: list[dict[str, Any]],
+    onbid_key: str,
+    previous: dict[str, dict[str, Any]] | None = None,
+    delay: float = DETAIL_FETCH_DELAY,
+    fetcher: Any = None,
+) -> dict[str, int]:
+    """제목이 도로명 주소뿐이라 지번을 못 읽은 물건에 조회 키를 채운다.
+
+    1) 이전 properties.json 의 같은 물건에 pnu가 있으면 그걸 재사용(매일 자동 갱신 시 재호출 방지)
+    2) 아니면 온비드 물건상세(zadrNm 지번주소·ltnoPnu)를 1회 조회해 지번을 읽는다.
+    """
+    stats = {"parcel_from_prev": 0, "parcel_from_detail": 0, "parcel_missing": 0}
+    prev_items = previous or {}
+    prev_by_case: dict[str, dict[str, Any]] = {}
+    for _it in prev_items.values():
+        _cn = str(_it.get("caseNo") or "").strip()
+        if _cn and _cn not in prev_by_case:
+            prev_by_case[_cn] = _it
+    for it in items:
+        if it.get("_parcel") is not None or it.get("type") not in ("아파트", "오피스텔"):
+            continue
+        prev = prev_items.get(str(it.get("id") or "")) or prev_by_case.get(str(it.get("caseNo") or "").strip())
+        p = parcel_from_pnu_str((prev or {}).get("pnu"))
+        if p:
+            it["_parcel"] = p
+            it["pnu"] = p["pnu"]
+            stats["parcel_from_prev"] += 1
+            continue
+        loc = it.get("_loc") or {}
+        if not onbid_key:
+            stats["parcel_missing"] += 1
+            continue
+        detail = None
+        try:
+            detail = (fetcher or onbid_detail_request)(
+                onbid_key, str(it.get("caseNo") or ""), _pbct_cdtn_from_url(it.get("sourceUrl"))
+            )
+            if delay:
+                time.sleep(delay)
+        except Exception as e:  # noqa: BLE001
+            log(f"      [parcel] {it.get('id')} 상세 조회 실패({type(e).__name__}) — 지번 미확인")
+        zadr = str((detail or {}).get("zadrNm") or "").strip()
+        rawfake = {
+            "ltnoPnu": (detail or {}).get("ltnoPnu"), "lctnSdnm": loc.get("sdnm"),
+            "lctnSggnm": loc.get("sggnm"), "lctnEmdNm": loc.get("emd"),
+        }
+        parcel = parcel_from_raw(rawfake, str(it.get("title") or ""), addr_text=zadr)
+        if parcel:
+            it["_parcel"] = parcel
+            it["pnu"] = parcel["pnu"]
+            if zadr:
+                it["jibunAddr"] = zadr
+            stats["parcel_from_detail"] += 1
+        else:
+            stats["parcel_missing"] += 1
+    return stats
+
+
+def _clean_use_apr(v: Any) -> str | None:
+    s = re.sub(r"\D", "", str(v or ""))
+    if len(s) != 8:
+        return None
+    try:
+        y = int(s[:4])
+        dt.datetime.strptime(s, "%Y%m%d")
+    except ValueError:
+        return None
+    return s if 1900 <= y <= 2100 else None
+
+
+def _most_common_bldg_name(rows: list[dict[str, Any]]) -> str | None:
+    names = [str(x.get("bldNm") or "").strip() for x in rows]
+    names = [n for n in names if n]
+    return Counter(names).most_common(1)[0][0] if names else None
+
+
+def summarize_building_info(recap_items: list[dict[str, Any]], title_items: list[dict[str, Any]]) -> dict[str, Any]:
+    """총괄표제부(단지 전체) 우선. 세대·호수가 없으면 표제부(주건축물)를 합산한다(부속·일반건축물 제외)."""
+    r_h = sum(clean_int(x.get("hhldCnt")) or 0 for x in recap_items)
+    r_o = sum(clean_int(x.get("hoCnt")) or 0 for x in recap_items)
+    r_park = sum(clean_int(x.get("totPkngCnt")) or 0 for x in recap_items)
+    r_apr = min([d for d in (_clean_use_apr(x.get("useAprDay")) for x in recap_items) if d] or [""])
+    r_name = _most_common_bldg_name(recap_items)
+    seen: dict[str, dict[str, Any]] = {}
+    for x in title_items:
+        if str(x.get("regstrKindCdNm") or "").strip() != "표제부":
+            continue
+        if str(x.get("mainAtchGbCd") or "").strip() not in ("", "0"):
+            continue  # 부속건축물 제외
+        pk = str(x.get("mgmBldrgstPk") or "").strip() or "|".join(
+            str(x.get(k) or "") for k in ("dongNm", "useAprDay", "hhldCnt", "hoCnt")
+        )
+        seen.setdefault(pk, x)
+    rows = list(seen.values())
+    t_h = sum(clean_int(x.get("hhldCnt")) or 0 for x in rows)
+    t_o = sum(clean_int(x.get("hoCnt")) or 0 for x in rows)
+    t_park = sum(
+        (clean_int(x.get("indrAutoUtcnt")) or 0) + (clean_int(x.get("oudrAutoUtcnt")) or 0) for x in rows
+    )
+    t_apr = min([d for d in (_clean_use_apr(x.get("useAprDay")) for x in rows) if d] or [""])
+    t_name = _most_common_bldg_name(rows)
+
+    hhld = r_h if r_h > 0 else t_h
+    ho = r_o if r_o > 0 else t_o
+    if hhld <= 0 and ho <= 0:
+        return {"status": "not_found"}
+    park = r_park if r_park > 0 else t_park
+    return {
+        "status": "ok",
+        "source": "recap" if (r_h > 0 or r_o > 0) else "title",
+        "hhldCnt": hhld,
+        "hoCnt": ho,
+        "parkCnt": park if park > 0 else None,
+        "useAprDay": (r_apr or t_apr) or None,
+        "name": (r_name or t_name) or None,
+    }
+
+
+def _bldg_xml_items(body: str) -> list[dict[str, str]]:
+    root = ET.fromstring(body)
+    out: list[dict[str, str]] = []
+    for it in root.findall(".//item"):
+        out.append({c.tag: (c.text or "").strip() for c in it})
+    return out
+
+
+def _bldg_request(url: str, parcel: dict[str, str], service_key: str, timeout: int = HTTP_TIMEOUT) -> list[dict[str, str]]:
+    params = {
+        "sigunguCd": parcel["sigunguCd"], "bjdongCd": parcel["bjdongCd"], "platGbCd": parcel["platGbCd"],
+        "bun": parcel["bun"], "ji": parcel["ji"], "numOfRows": BLDG_NUM_ROWS, "pageNo": 1,
+    }
+    status, body = http_get_status(url, params, service_key, timeout=timeout)
+    if status != 200:
+        raise RuntimeError(f"건축물대장 HTTP {status}")
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError as e:
+        raise RuntimeError(f"건축물대장 응답 해석 실패: {type(e).__name__}") from e
+    code = (root.findtext(".//resultCode") or "").strip()
+    if code and code not in ("00", "0"):
+        raise RuntimeError(f"건축물대장 resultCode {code}")
+    return _bldg_xml_items(body)
+
+
+def fetch_building_info(parcel: dict[str, str], service_key: str, fetcher: Any = None) -> dict[str, Any]:
+    """총괄표제부 + 표제부를 조회해 세대수·호수·주차·사용승인일을 정리한다. 실패 시 RuntimeError."""
+    req = fetcher or _bldg_request
+    recap_items = req(BLDG_API_RECAP_URL, parcel, service_key) or []
+    title_items = req(BLDG_API_TITLE_URL, parcel, service_key) or []
+    return summarize_building_info(recap_items, title_items)
+
+
+def building_view_for_item(item_type: str, info: dict[str, Any] | None) -> dict[str, Any]:
+    """물건 유형에 맞는 세대수(아파트·hhldCnt) / 호수(오피스텔·hoCnt→hhldCnt 폴백) 뷰 + 등급·점수."""
+    info = info or {}
+    base = {"key": info.get("key"), "score": SIZE_NEUTRAL_SCORE, "count": None, "unit": None, "grade": None}
+    if item_type not in ("아파트", "오피스텔"):
+        return dict(base, status="neutral", source=None)
+    if info.get("status") != "ok":
+        return dict(base, status="not_found", source=None)
+    h = int(info.get("hhldCnt") or 0)
+    o = int(info.get("hoCnt") or 0)
+    if item_type == "아파트":
+        count, unit = (h, "세대") if h > 0 else (0, None)
+    else:
+        count, unit = (o, "실") if o > 0 else ((h, "실") if h > 0 else (0, None))
+    if count <= 0:
+        return dict(base, status="not_found", source=info.get("source"))
+    g = size_grade(item_type, count)
+    return {
+        "status": "ok", "source": info.get("source"), "key": info.get("key"),
+        "count": count, "unit": unit, "grade": g[1] if g else None, "score": g[0] if g else SIZE_NEUTRAL_SCORE,
+        "hhldCnt": h, "hoCnt": o, "parkCnt": info.get("parkCnt"),
+        "useAprDay": info.get("useAprDay"), "name": info.get("name"),
+    }
+
+
+def load_bldg_cache(path: Path = DEFAULT_BLDG_CACHE) -> dict[str, Any]:
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(doc, dict) and isinstance(doc.get("entries"), dict):
+            return doc
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {"version": 1, "updated_at": None, "note": "건축물대장(총괄표제부·표제부) 조회 결과 캐시. 인증키 값은 포함되지 않습니다.", "entries": {}}
+
+
+def save_bldg_cache(path: Path, cache: dict[str, Any]) -> None:
+    cache["version"] = 1
+    cache["updated_at"] = kst_iso()
+    cache.setdefault("note", "건축물대장(총괄표제부·표제부) 조회 결과 캐시. 인증키 값은 포함되지 않습니다.")
+    write_json_atomic(Path(path), cache)
+
+
+def _bldg_cache_fresh(entry: dict[str, Any], now: dt.datetime) -> bool:
+    st = entry.get("status")
+    if st == "ok":
+        return True
+    if st != "not_found":
+        return False
+    ts = str(entry.get("checkedAt") or "")
+    try:
+        t = dt.datetime.fromisoformat(ts)
+    except ValueError:
+        return False
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=KST)
+    return (now - t).total_seconds() < BLDG_NOT_FOUND_TTL_DAYS * 86400
+
+
+def _seed_bldg_cache_from_items(entries: dict[str, Any], previous: dict[str, dict[str, Any]] | None) -> int:
+    """이전 properties.json 의 bldg 결과를 캐시에 시드한다(캐시 파일이 커밋되지 않는 CI 에서도 재조회 최소화)."""
+    n = 0
+    for it in (previous or {}).values():
+        b = it.get("bldg") if isinstance(it, dict) else None
+        if not isinstance(b, dict):
+            continue
+        key = b.get("key")
+        if not key or key in entries or b.get("status") not in ("ok", "not_found"):
+            continue
+        ent = {
+            "status": b.get("status"), "source": b.get("source"),
+            "hhldCnt": b.get("hhldCnt"), "hoCnt": b.get("hoCnt"),
+            "parkCnt": b.get("parkCnt"), "useAprDay": b.get("useAprDay"), "name": b.get("name"),
+            "checkedAt": it.get("updatedDate") or None,
+        }
+        entries[key] = ent
+        n += 1
+    return n
+
+
+def enrich_buildings(
+    items: list[dict[str, Any]],
+    service_key: str,
+    cache_path: Path = DEFAULT_BLDG_CACHE,
+    delay: float = BLDG_FETCH_DELAY,
+    previous: dict[str, dict[str, Any]] | None = None,
+    refresh: bool = False,
+    fetcher: Any = None,
+    on_progress: Any = None,
+) -> dict[str, int]:
+    """각 물건에 bldg(세대수·호수·등급·점수·사용승인일·주차)를 채운다.
+
+    - 아파트·오피스텔만 건축물대장을 조회한다(빌라·다세대는 중립 처리 — 조회하지 않음).
+    - data/building_cache.json 캐시 miss 일 때만 API 호출. 실패는 캐시에 남기지 않고,
+      '대장에 세대/호수 없음(not_found)'은 TTL(7일)이 지나면 다시 조회한다.
+    - API 실패 시 같은 물건의 이전 properties.json bldg 결과가 있으면 그대로 유지한다.
+    """
+    stats = {
+        "bldg_target": 0, "bldg_cache_hits": 0, "bldg_fetched": 0, "bldg_ok": 0,
+        "bldg_not_found": 0, "bldg_failed": 0, "bldg_reused_prev": 0, "bldg_villa": 0,
+    }
+    cache = load_bldg_cache(cache_path)
+    entries = cache.setdefault("entries", {})
+    _seed_bldg_cache_from_items(entries, previous)
+    dirty = False
+    now = now_kst()
+    prev_items = previous or {}
+    prev_by_case: dict[str, dict[str, Any]] = {}
+    for _it in prev_items.values():
+        _cn = str(_it.get("caseNo") or "").strip()
+        if _cn and _cn not in prev_by_case:
+            prev_by_case[_cn] = _it
+    seen_keys: dict[str, dict[str, Any]] = {}
+    for idx, it in enumerate(items, start=1):
+        parcel = it.pop("_parcel", None)
+        it.pop("_loc", None)
+        itype = it.get("type")
+        if itype not in ("아파트", "오피스텔"):
+            stats["bldg_villa"] += 1
+            it["bldg"] = building_view_for_item(itype, None)
+            continue
+        stats["bldg_target"] += 1
+        if not parcel:
+            stats["bldg_not_found"] += 1
+            it["bldg"] = building_view_for_item(itype, None)
+            continue
+        key = parcel["key"]
+        info: dict[str, Any] | None = None
+        if key in seen_keys:
+            info = seen_keys[key]
+            stats["bldg_cache_hits"] += 1
+        else:
+            ent = entries.get(key)
+            if ent and _bldg_cache_fresh(ent, now) and not refresh:
+                info = dict(ent)
+                info["key"] = key
+                stats["bldg_cache_hits"] += 1
+            elif service_key:
+                try:
+                    if fetcher is not None:
+                        info = fetcher(parcel, service_key)
+                    else:
+                        info = fetch_building_info(parcel, service_key, fetcher=fetcher)
+                    info["key"] = key
+                    info["checkedAt"] = kst_iso()
+                    entries[key] = dict(info)
+                    dirty = True
+                    stats["bldg_fetched"] += 1
+                    if delay:
+                        time.sleep(delay)
+                except Exception as e:  # noqa: BLE001 — 한 건의 실패로 전체 수집을 멈추지 않는다
+                    stats["bldg_failed"] += 1
+                    log(f"      [bldg] {key} 조회 실패({type(e).__name__}: {str(e)[:80]}) — 이전 값 유지/미확인")
+            if info is None:
+                # API 실패(또는 키 없음): 같은 물건의 이전 bldg 결과가 있으면 유지
+                prev = prev_items.get(str(it.get("id") or "")) or prev_by_case.get(str(it.get("caseNo") or "").strip())
+                pb = (prev or {}).get("bldg")
+                if isinstance(pb, dict) and pb.get("status") in ("ok", "not_found") and pb.get("key") == key:
+                    info = {
+                        "status": pb.get("status"), "source": pb.get("source"),
+                        "hhldCnt": pb.get("hhldCnt"), "hoCnt": pb.get("hoCnt"),
+                        "parkCnt": pb.get("parkCnt"), "useAprDay": pb.get("useAprDay"), "name": pb.get("name"),
+                        "key": key,
+                    }
+                    stats["bldg_reused_prev"] += 1
+                else:
+                    info = {"status": "error", "key": key}
+            seen_keys[key] = info
+        view = building_view_for_item(itype, info)
+        view["key"] = key
+        it["bldg"] = view
+        if view.get("status") == "ok":
+            stats["bldg_ok"] += 1
+        else:
+            stats["bldg_not_found"] += 1
+        if on_progress and (idx % 25 == 0 or idx == len(items)):
+            on_progress(idx, len(items), stats)
+            if dirty:
+                save_bldg_cache(cache_path, cache)  # 중간 저장(중단·타임아웃 시 재조회 방지)
+    if dirty:
+        save_bldg_cache(cache_path, cache)
+    return stats
+
+
+def bldg_grade_summary(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """아파트·오피스텔 세대수/호수 매칭률과 등급 분포(대단지/양호/보통/소규모/나홀로/미확인)."""
+    labels = ("대단지", "양호", "보통", "소규모", "나홀로")
+    out: dict[str, Any] = {}
+    for t in ("아파트", "오피스텔"):
+        rows = [it for it in items if it.get("type") == t]
+        dist = Counter((it.get("bldg") or {}).get("grade") or "미확인" for it in rows)
+        grades = {g: dist.get(g, 0) for g in labels}
+        grades["미확인"] = dist.get("미확인", 0)
+        out[t] = {"total": len(rows), "matched": len(rows) - grades["미확인"], "grades": grades}
+    return out
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -2985,7 +3514,151 @@ def self_test() -> int:
         assert set(loaded_tc["entries"].keys()) == set(tcache["entries"].keys()) and loaded_tc["version"] == 1
         assert "serviceKey" not in tp.read_text(encoding="utf-8")
 
-    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 3종 매칭·HTTP 재시도·온비드 단독 모드·지오코딩 검증 통과")
+    # ── 건축물대장: 세대수·호수 등급, 15+10점 분할, 빌라·미확인 중립, 주소 번지 파싱 ──
+    for c, want in ((1000, (10.0, "대단지")), (999, (8.5, "양호")), (500, (8.5, "양호")), (499, (6.5, "보통")),
+                    (300, (6.5, "보통")), (299, (4.0, "소규모")), (100, (4.0, "소규모")), (99, (1.5, "나홀로")), (1, (1.5, "나홀로"))):
+        assert size_grade("아파트", c) == want, (c, size_grade("아파트", c))
+    for c, want in ((300, (10.0, "대단지")), (299, (8.5, "양호")), (150, (8.5, "양호")), (149, (6.5, "보통")),
+                    (100, (6.5, "보통")), (99, (4.0, "소규모")), (50, (4.0, "소규모")), (49, (1.5, "나홀로"))):
+        assert size_grade("오피스텔", c) == want, (c, size_grade("오피스텔", c))
+    assert size_grade("빌라", 500) is None and size_grade("아파트", 0) is None and size_grade("아파트", None) is None
+    # 빌라·미확인은 감점 없는 중립 6.5/10
+    assert size_score10("빌라", 20) == SIZE_NEUTRAL_SCORE == 6.5
+    assert size_score10("아파트", None) == 6.5 and size_score10("오피스텔", 0) == 6.5
+    assert size_score10("아파트", 1200) == 10.0 and size_score10("오피스텔", 200) == 8.5
+    # 15+10 분할: 밸런스형(25점)이면 실거래량 x/15 + 규모 y/10, 합은 기존 25점 그대로
+    t_c, s_c, t_w, s_w = volume_scale_split(100, 10.0, 25)
+    assert abs(t_c - 15) < 1e-9 and abs(s_c - 10) < 1e-9 and t_w == 15 and s_w == 10, (t_c, s_c)
+    t_c, s_c, _, _ = volume_scale_split(45, 10.0, 25)  # 실거래 미매칭 아파트(45%) + 1000세대 이상
+    assert abs(t_c - 6.75) < 1e-9 and abs(s_c - 10.0) < 1e-9 and abs(t_c + s_c - 16.75) < 1e-9
+    t_c, s_c, _, _ = volume_scale_split(40, 1.5, 25)   # 실거래 40% + 100세대 미만 나홀로
+    assert abs(t_c - 6.0) < 1e-9 and abs(s_c - 1.5) < 1e-9
+    t_c, s_c, _, _ = volume_scale_split(25, SIZE_NEUTRAL_SCORE, 25)  # 빌라·미확인: 중립
+    assert abs(t_c - 3.75) < 1e-9 and abs(s_c - 6.5) < 1e-9 and (t_c + s_c) >= 25 * 25 / 100  # 기존 6.25점보다 낮지 않다
+    assert volume_scale_split(100, 10.0, 32)[2:] == (32 * 15 / 25, 32 * 10 / 25)  # 다른 프리셋도 같은 15:10 비율
+    # PNU(19자리) → 조회 키
+    p1 = parcel_from_raw({"ltnoPnu": "1174010500004130037"}, "서울특별시 강동구 길동 413-37 아스테르오피스텔")
+    assert p1 and p1["source"] == "pnu" and p1["key"] == "11740|10500|0|0413|0037" and p1["pnu"] == "1174010500004130037", p1
+    # ltnoPnu가 없으면 주소(시·도+시군구+읍면동) + 제목 지번으로 유도
+    fake_map = {"강원특별자치도원주시우산동": "5213034025", "충청북도음성군대소읍": "4377025625"}
+    p2 = parcel_from_raw(
+        {"lctnSdnm": "강원특별자치도", "lctnSggnm": "원주시", "lctnEmdNm": "우산동"},
+        "강원특별자치도 원주시 우산동 86-1 원주퍼스티지더올림 534호 오피스텔", fake_map,
+    )
+    assert p2 and p2["source"] == "addr" and p2["key"] == "52130|34025|0|0086|0001" and len(p2["pnu"]) == 19, p2
+    p3 = parcel_from_raw(
+        {"lctnSdnm": "충청북도", "lctnSggnm": "음성군", "lctnEmdNm": "대소읍"},
+        "충청북도 음성군 대소읍 대풍리 산 34-1 공동주택용지", fake_map,
+    )
+    assert p3 and p3["key"] == "43770|25625|1|0034|0001", p3
+    assert parse_jibun_from_title("전남광주통합특별시 순천시 해룡면 상삼리 691 청솔아파트 104동 409호", "해룡면") == ("0", "0691", "0000")
+    assert parse_jibun_from_title("부산광역시 사하구 하단동 618-11 외 1104호 오피스텔", "하단동") == ("0", "0618", "0011")
+    # 도로명 제목만 있는 물건: 온비드 상세의 지번주소(zadrNm)로 지번을 읽는다
+    fake_map["경상북도경산시대평동"] = "4719034025"
+    p4 = parcel_from_raw(
+        {"lctnSdnm": "경상북도", "lctnSggnm": "경산시", "lctnEmdNm": "대평동"},
+        "경상북도 경산시 강변동로 288, 제7층 제712호 (대평동, 정평역리버뷰엘) 오피스텔", fake_map,
+        addr_text="경상북도 경산시 대평동 437-2 제15층 제1514호",
+    )
+    assert p4 and p4["key"] == "47190|34025|0|0437|0002", p4
+    assert parcel_from_raw({"lctnSdnm": "경상북도", "lctnSggnm": "경산시", "lctnEmdNm": "대평동"}, "경상북도 경산시 강변동로 288", fake_map) is None
+    _mp = [{"id": "m1", "caseNo": "c-1", "type": "오피스텔", "title": "경상북도 경산시 강변동로 288, 제7층 제712호 (대평동) 오피스텔", "sourceUrl": "https://x?pbctCdtnNo=777", "pnu": None, "_parcel": None, "_loc": {"sdnm": "경상북도", "sggnm": "경산시", "emd": "대평동"}}]
+    _ps = resolve_missing_parcels(_mp, "K", previous={}, delay=0, fetcher=lambda k, c, p: {"zadrNm": "경상북도 경산시 대평동 437-2 제15층 제1514호"})
+    assert _ps["parcel_from_detail"] == 1 and len(_mp[0]["pnu"]) == 19 and _mp[0]["_parcel"]["key"].endswith("|0|0437|0002") and _mp[0]["jibunAddr"].endswith("제1514호"), (_ps, _mp[0])
+    _mp2 = [{"id": "m1", "caseNo": "c-1", "type": "오피스텔", "title": "x", "pnu": None, "_parcel": None}]
+    _ps2 = resolve_missing_parcels(_mp2, "K", previous={"m1": {"pnu": "4719034025004370002"}}, delay=0, fetcher=lambda k, c, p: None)
+    assert _ps2["parcel_from_prev"] == 1 and _mp2[0]["_parcel"]["key"] == "47190|34025|0|0437|0002", _ps2
+    assert parse_jibun_from_title("강원특별자치도 원주시 우산동", "우산동") is None
+    assert parcel_from_raw({}, "주소 없음") is None
+    # 실제 법정동코드 표(있으면) — 전남광주통합특별시 등 현재 명칭 포함
+    _bm = load_bjdong_map()
+    if _bm:
+        assert _bm.get("서울특별시종로구청운동") == "1111010100"
+        assert _bm.get("전남광주통합특별시순천시해룡면", "").startswith("12150")
+    # 총괄표제부 우선 · 표제부 합산(부속·일반건축물 제외)
+    rec1 = summarize_building_info(
+        [{"hhldCnt": "491", "hoCnt": "0", "totPkngCnt": "356", "useAprDay": "20041215", "bldNm": "산수화아파트"}], [])
+    assert rec1["status"] == "ok" and rec1["source"] == "recap" and rec1["hhldCnt"] == 491 and rec1["parkCnt"] == 356
+    assert rec1["useAprDay"] == "20041215" and rec1["name"] == "산수화아파트", rec1
+    trows = [
+        {"regstrKindCdNm": "표제부", "mainAtchGbCd": "0", "mgmBldrgstPk": "1", "hhldCnt": "50", "hoCnt": "0", "indrAutoUtcnt": "10", "oudrAutoUtcnt": "5", "useAprDay": "20041215", "bldNm": "테스트아파트"},
+        {"regstrKindCdNm": "표제부", "mainAtchGbCd": "0", "mgmBldrgstPk": "2", "hhldCnt": "30", "hoCnt": "0", "indrAutoUtcnt": "0", "oudrAutoUtcnt": "7", "useAprDay": "20050101", "bldNm": "테스트아파트"},
+        {"regstrKindCdNm": "표제부", "mainAtchGbCd": "0", "mgmBldrgstPk": "2", "hhldCnt": "30", "hoCnt": "0", "indrAutoUtcnt": "0", "oudrAutoUtcnt": "7", "useAprDay": "20050101"},  # 중복
+        {"regstrKindCdNm": "표제부", "mainAtchGbCd": "1", "mgmBldrgstPk": "3", "hhldCnt": "999", "hoCnt": "0"},  # 부속건축물
+        {"regstrKindCdNm": "일반건축물", "mainAtchGbCd": "0", "mgmBldrgstPk": "4", "hhldCnt": "5", "hoCnt": "0"},  # 일반건축물
+    ]
+    tinfo = summarize_building_info([], trows)
+    assert tinfo["status"] == "ok" and tinfo["source"] == "title" and tinfo["hhldCnt"] == 80, tinfo
+    assert tinfo["parkCnt"] == 22 and tinfo["useAprDay"] == "20041215" and tinfo["name"] == "테스트아파트", tinfo
+    assert summarize_building_info([], [{"regstrKindCdNm": "표제부", "mainAtchGbCd": "0", "hhldCnt": "0", "hoCnt": "0"}])["status"] == "not_found"
+    # 유형별 뷰: 아파트=hhldCnt, 오피스텔=hoCnt(0이면 hhldCnt 폴백), 빌라·미확인=중립 6.5
+    v_apt = building_view_for_item("아파트", dict(rec1, key="k"))
+    assert v_apt["status"] == "ok" and v_apt["count"] == 491 and v_apt["unit"] == "세대" and v_apt["grade"] == "보통" and v_apt["score"] == 6.5, v_apt
+    v_off = building_view_for_item("오피스텔", {"status": "ok", "source": "title", "hhldCnt": 0, "hoCnt": 48, "key": "k"})
+    assert v_off["count"] == 48 and v_off["unit"] == "실" and v_off["grade"] == "나홀로" and v_off["score"] == 1.5, v_off
+    v_off_fb = building_view_for_item("오피스텔", {"status": "ok", "source": "recap", "hhldCnt": 220, "hoCnt": 0, "key": "k"})
+    assert v_off_fb["count"] == 220 and v_off_fb["grade"] == "양호" and v_off_fb["score"] == 8.5, v_off_fb
+    v_villa = building_view_for_item("빌라", {"status": "ok", "hhldCnt": 1500, "hoCnt": 0})
+    assert v_villa["status"] == "neutral" and v_villa["score"] == 6.5 and v_villa["count"] is None, v_villa
+    v_unk = building_view_for_item("아파트", {"status": "not_found", "key": "k"})
+    assert v_unk["status"] == "not_found" and v_unk["score"] == 6.5 and v_unk["count"] is None, v_unk
+    # enrich_buildings — 캐시·실패 비캐시·이전값 유지
+    with tempfile.TemporaryDirectory() as td:
+        cp = Path(td) / "building_cache.json"
+        calls = []
+
+        def fake_bldg(parcel, key):
+            calls.append(parcel["key"])
+            if parcel["key"] == "43770|25625|0|0582|0007":
+                return {"status": "ok", "source": "recap", "hhldCnt": 491, "hoCnt": 0, "parkCnt": 356, "useAprDay": "20041215", "name": "산수화아파트"}
+            if parcel["key"] == "11740|10500|0|0413|0037":
+                return {"status": "ok", "source": "title", "hhldCnt": 0, "hoCnt": 48, "parkCnt": 1, "useAprDay": "20180521", "name": "아스테르 오피스텔"}
+            raise RuntimeError("boom")
+
+        _b_items = [
+            {"id": "a", "type": "아파트", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625005820007"}, "")},
+            {"id": "b", "type": "오피스텔", "_parcel": parcel_from_raw({"ltnoPnu": "1174010500004130037"}, "")},
+            {"id": "c", "type": "빌라", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625009910001"}, "")},
+            {"id": "d", "type": "아파트", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625009990009"}, "")},
+        ]
+        bs1 = enrich_buildings(_b_items, "K", cache_path=cp, delay=0, fetcher=fake_bldg)
+        assert bs1["bldg_target"] == 3 and bs1["bldg_ok"] == 2 and bs1["bldg_villa"] == 1 and bs1["bldg_failed"] == 1, bs1
+        assert all("_parcel" not in it for it in _b_items)
+        assert _b_items[0]["bldg"]["count"] == 491 and _b_items[0]["bldg"]["grade"] == "보통" and _b_items[0]["bldg"]["parkCnt"] == 356
+        assert _b_items[1]["bldg"]["count"] == 48 and _b_items[1]["bldg"]["grade"] == "나홀로"
+        assert _b_items[2]["bldg"]["status"] == "neutral" and _b_items[2]["bldg"]["score"] == 6.5
+        assert _b_items[3]["bldg"]["status"] == "not_found" and _b_items[3]["bldg"]["score"] == 6.5
+        _c1 = load_bldg_cache(cp)
+        assert "43770|25625|0|0582|0007" in _c1["entries"] and "43770|25625|0|0991|0001" not in _c1["entries"]
+        assert "43770|25625|0|0999|0009" not in _c1["entries"], "API 실패는 캐시에 남기지 않는다"
+        assert "serviceKey" not in cp.read_text(encoding="utf-8") and "K" != _c1["entries"]["43770|25625|0|0582|0007"].get("key")
+        # 두 번째 실행: 확인된 것은 캐시 적중(API 재호출 없음), 실패했던 것만 다시 호출
+        calls.clear()
+        _b2 = [
+            {"id": "a", "type": "아파트", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625005820007"}, "")},
+            {"id": "b", "type": "오피스텔", "_parcel": parcel_from_raw({"ltnoPnu": "1174010500004130037"}, "")},
+            {"id": "d", "type": "아파트", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625009990009"}, "")},
+        ]
+        bs2 = enrich_buildings(_b2, "K", cache_path=cp, delay=0, fetcher=fake_bldg)
+        assert bs2["bldg_cache_hits"] == 2 and bs2["bldg_fetched"] == 0 and bs2["bldg_failed"] == 1, bs2
+        assert calls == ["43770|25625|0|0999|0009"], calls
+        # API 실패 시 이전 properties.json 의 bldg 결과로 유지
+        prev = {"a": {"caseNo": "c1", "bldg": dict(_b_items[0]["bldg"])}}
+        _b3 = [{"id": "zzz", "caseNo": "c1", "type": "아파트", "_parcel": parcel_from_raw({"ltnoPnu": "4377025625005820007"}, "")}]
+        busy_dir = Path(td) / "empty_cache.json"
+
+        def boom_bldg(parcel, key):
+            raise RuntimeError("boom")
+
+        bs3 = enrich_buildings(_b3, "K", cache_path=busy_dir, delay=0, previous=prev, fetcher=boom_bldg)
+        # 이전 properties.json 의 bldg 가 캐시로 시드되거나(cache_hits) 실패 시 이전값 유지(reused_prev) — 어느 쪽이든 API 실패에도 491 유지
+        assert bs3["bldg_fetched"] == 0 and bs3["bldg_ok"] == 1 and (bs3["bldg_cache_hits"] == 1 or bs3["bldg_reused_prev"] == 1), bs3
+        assert _b3[0]["bldg"]["status"] == "ok" and _b3[0]["bldg"]["count"] == 491, _b3[0]
+        gs = bldg_grade_summary(_b_items)
+        assert gs["아파트"]["total"] == 2 and gs["아파트"]["matched"] == 1 and gs["아파트"]["grades"]["미확인"] == 1, gs
+        assert gs["오피스텔"]["grades"]["나홀로"] == 1, gs
+
+    print("[self-test] OK — 키 인코딩·파서·정규화·실거래 3종 매칭·HTTP 재시도·온비드 단독 모드·지오코딩·건축물대장 세대수·15+10 배점 검증 통과")
     print(json.dumps(apt, ensure_ascii=False, indent=2))
     return 0
 
@@ -3168,6 +3841,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--onbid-raw-json", type=Path, default=None, help="(개발용) 이미 받아 둔 온비드 원본 JSON 파일 재사용")
     ap.add_argument("--geocode-cache", type=Path, default=DEFAULT_GEOCODE_CACHE, help="지오코딩 캐시 파일 (기본 data/geocode_cache.json)")
     ap.add_argument("--trades-cache", type=Path, default=DEFAULT_TRADES_CACHE, help="국토부 실거래 월별 캐시 파일 (기본 data/trades_cache.json)")
+    ap.add_argument("--bldg-cache", type=Path, default=DEFAULT_BLDG_CACHE, help="건축물대장 조회 캐시 파일 (기본 data/building_cache.json)")
+    ap.add_argument("--refresh-bldg", action="store_true", help="건축물대장 캐시를 무시하고 다시 조회")
+    ap.add_argument("--skip-bldg", action="store_true", help="건축물대장 세대수·호수 조회를 건너뜀(모두 미확인·중립 처리)")
     ap.add_argument("--refresh-trades", action="store_true", help="실거래 캐시를 무시하고 지난 달까지 다시 조회")
     ap.add_argument("--reuse-trades-cache", action="store_true", help="(중단 후 이어서 실행용) 이번 달 포함 캐시가 있으면 실거래를 다시 조회하지 않음")
     ap.add_argument("--checkpoint", action="store_true", help="(중단 후 이어서 실행용) 상세·지오코딩 50건마다 --out 에 중간 저장")
@@ -3194,9 +3870,11 @@ def main(argv: list[str] | None = None) -> int:
 
     onbid_key = (os.environ.get("ONBID_API_KEY") or "").strip()
     molit_key = (os.environ.get("MOLIT_API_KEY") or "").strip()
+    bldg_key = (os.environ.get("BLDG_API_KEY") or molit_key or "").strip()
 
     if args.check:
         print(f"ONBID_API_KEY: {'설정됨' if onbid_key else '없음'} · MOLIT_API_KEY: {'설정됨' if molit_key else '없음(시세·거래량 미산출 모드로 동작)'}")
+        print(f"건축물대장(BldRgstHubService) 키: {'설정됨' if bldg_key else '없음(BLDG_API_KEY 또는 MOLIT_API_KEY)'}")
         print(f"지오코딩 제공자: {detect_geocode_provider()} (KAKAO_REST_API_KEY/VWORLD_API_KEY 없으면 무료 Nominatim) · 캐시: {args.geocode_cache}")
         return 0
 
@@ -3212,9 +3890,9 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.monotonic()
     if args.onbid_raw_json:
         raws = json.loads(args.onbid_raw_json.read_text(encoding="utf-8"))
-        log(f"[1/5] 캐시된 온비드 원본 {len(raws)}건 사용 ({args.onbid_raw_json.name})")
+        log(f"[1/6] 캐시된 온비드 원본 {len(raws)}건 사용 ({args.onbid_raw_json.name})")
     else:
-        log(f"[1/5] 온비드 공매 물건목록 수집 중… 최대 {args.onbid_pages}페이지 × {ONBID_NUM_ROWS}건")
+        log(f"[1/6] 온비드 공매 물건목록 수집 중… 최대 {args.onbid_pages}페이지 × {ONBID_NUM_ROWS}건")
         raws = fetch_onbid(onbid_key, max_pages=args.onbid_pages)
     log(f"      온비드 원본 {len(raws)}건 ({time.monotonic() - t0:.0f}s)")
 
@@ -3233,7 +3911,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[안내] 조건을 만족하는 후보 물건이 0건이라 기존 데이터를 유지합니다.")
         return 0
 
-    # ── [2/5] 국토부 실거래 (월별 trades_cache 재사용 · 일시 오류 격리) ──
+    # ── [2/6] 국토부 실거래 (월별 trades_cache 재사용 · 일시 오류 격리) ──
     molit_linked = bool(molit_key)
     trades_by_type: dict[str, list[Trade]] = {}
     molit_type_status: dict[str, str] = {}
@@ -3244,7 +3922,7 @@ def main(argv: list[str] | None = None) -> int:
         molit_cache = load_trades_cache(args.trades_cache)
         trades_dirty = [False]
         log(
-            f"[2/5] 국토부 실거래가 수집 중… 아파트·오피스텔·연립다세대 · 최근 {args.months}개월"
+            f"[2/6] 국토부 실거래가 수집 중… 아파트·오피스텔·연립다세대 · 최근 {args.months}개월"
             f" · 실거래 캐시 {len(molit_cache.get('entries') or {})}건"
         )
         for kind, src in MOLIT_TRADE_SOURCES.items():
@@ -3289,9 +3967,9 @@ def main(argv: list[str] | None = None) -> int:
             if removed:
                 log(f"      실거래 캐시 정리 — 최근 {args.months}개월 밖 {removed}건 삭제")
     else:
-        log("[2/5] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
+        log("[2/6] MOLIT_API_KEY 미설정 — 시세·거래량은 null(감정가 기준 대체 표시)로 진행합니다.")
 
-    log("[3/5] 매칭·조립 중…")
+    log("[3/6] 매칭·조립 중…")
     schedule_groups = {
         ob.id: ob.schedule_group for ob, _ in candidates if ob.schedule_group and len(ob.schedule_group) > 1
     }
@@ -3315,15 +3993,65 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     validate_items(items, args.max_items, args.onbid_pages)
 
-    # ── [4/5] 물건상세 — 증분 캐시(기존 상세가 채워진 물건은 API 재호출 생략) ──
+    # ── [4/6] 건축물대장(건축HUB) — 세대수(아파트)·호수(오피스텔)·규모 점수(15+10 분할) ──
     prev_items = load_previous_items(args.out)
+    if args.skip_bldg:
+        for it in items:
+            it.pop("_parcel", None)
+            it.pop("_loc", None)
+            it["bldg"] = building_view_for_item(it.get("type") or "", None)
+        log("[4/6] 건축물대장 조회 건너뜀 (--skip-bldg)")
+    elif not bldg_key:
+        for it in items:
+            it.pop("_parcel", None)
+            it.pop("_loc", None)
+            it["bldg"] = building_view_for_item(it.get("type") or "", None)
+        log("[4/6] 건축물대장 인증키(MOLIT_API_KEY/BLDG_API_KEY) 없음 — 세대수·호수 미확인(규모 점수 중립 6.5/10)로 진행")
+    else:
+        p_sum = resolve_missing_parcels(items, onbid_key, previous=prev_items)
+        if p_sum["parcel_from_prev"] or p_sum["parcel_from_detail"] or p_sum["parcel_missing"]:
+            log(
+                f"      지번 보완(도로명 주소 물건): 이전값 {p_sum['parcel_from_prev']} · 상세 지번 {p_sum['parcel_from_detail']}"
+                f" · 미해결 {p_sum['parcel_missing']}"
+            )
+        counts.update(p_sum)
+        _bldg_target = sum(1 for it in items if it.get("type") in ("아파트", "오피스텔"))
+        log(
+            f"[4/6] 건축물대장(총괄표제부→표제부) 세대수·호수 조회 중… 대상 {_bldg_target}건"
+            f" · 캐시 {args.bldg_cache.name}"
+        )
+
+        def _bldg_progress(done: int, total: int, s: dict[str, int]) -> None:
+            log(
+                f"      [bldg] {done}/{total} · 캐시재사용={s['bldg_cache_hits']} 신규조회={s['bldg_fetched']}"
+                f" 실패={s['bldg_failed']} 확인={s['bldg_ok']}"
+            )
+
+        b_sum = enrich_buildings(
+            items, bldg_key, cache_path=args.bldg_cache, previous=prev_items,
+            refresh=args.refresh_bldg, on_progress=_bldg_progress,
+        )
+        counts.update(b_sum)
+        log(
+            f"      건축물대장 확인={b_sum['bldg_ok']}/{b_sum['bldg_target']} · 캐시재사용={b_sum['bldg_cache_hits']}"
+            f" · 신규조회={b_sum['bldg_fetched']} · 실패={b_sum['bldg_failed']} · 이전값유지={b_sum['bldg_reused_prev']}"
+            f" · 빌라중립={b_sum['bldg_villa']}"
+        )
+    bldg_grades = bldg_grade_summary(items)
+    counts["bldg_grades"] = bldg_grades
+    log(
+        "      세대수·호수 매칭 "
+        + " · ".join(f"{t} {v['matched']}/{v['total']} {v['grades']}" for t, v in bldg_grades.items())
+    )
+
+    # ── [5/6] 물건상세 — 증분 캐시(기존 상세가 채워진 물건은 API 재호출 생략) ──
     prev_by_case: dict[str, dict[str, Any]] = {}
     for _it in prev_items.values():
         _cn = str(_it.get("caseNo") or "").strip()
         if _cn and _cn not in prev_by_case and detail_cache_filled(_it):
             prev_by_case[_cn] = _it
     if args.skip_detail:
-        log("[4/5] 물건상세 조회 건너뜀 (--skip-detail)")
+        log("[5/6] 물건상세 조회 건너뜀 (--skip-detail)")
     else:
         reusable = sum(
             1 for it in items
@@ -3331,7 +4059,7 @@ def main(argv: list[str] | None = None) -> int:
             or detail_cache_filled(prev_by_case.get(str(it.get("caseNo") or "").strip()))
         )
         log(
-            f"[4/5] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건"
+            f"[5/6] 물건상세(사진·면적·감정평가·임대차·권리) 조회 중… {len(items)}건"
             f" · 기존 상세 재사용 {reusable}건 · 신규 조회 {len(items) - reusable}건(간격 {args.detail_delay}s)"
         )
 
@@ -3373,11 +4101,12 @@ def main(argv: list[str] | None = None) -> int:
         detail_linked=not args.skip_detail,
         molit_endpoints=molit_endpoints if molit_linked else None,
         molit_type_status=molit_type_status if molit_linked else None,
+        bldg_linked=bool(bldg_key) and not args.skip_bldg,
     )
     if args.no_geocode:
-        log("[5/5] 지오코딩 건너뜀 (--no-geocode)")
+        log("[6/6] 지오코딩 건너뜀 (--no-geocode)")
     else:
-        log(f"[5/5] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()} · 캐시 {args.geocode_cache.name}")
+        log(f"[6/6] 지오코딩(주소→좌표) 중… 제공자 {detect_geocode_provider()} · 캐시 {args.geocode_cache.name}")
 
         def _geo_progress(done: int, total: int, geocoded: int, added: int) -> None:
             log(f"      [geocode] {done}/{total} · 좌표 {geocoded}건 · 신규 질의 {added}건")

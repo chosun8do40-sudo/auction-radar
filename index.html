@@ -596,6 +596,8 @@
   .tag.blue { background: var(--blue-bg); color: var(--blue); }
   .tag.new { background: var(--green); color: #fff; }
   .tag.rounds { background: transparent; box-shadow: inset 0 0 0 1px var(--fill-strong); font-weight: 600; }
+  .tag.size { background: transparent; box-shadow: inset 0 0 0 1px var(--fill-strong); color: var(--quiet); font-weight: 600; }
+  .tag.size.warn { box-shadow: inset 0 0 0 1px rgb(251 191 36 / .45); color: var(--amber); }
   .tag[hidden] { display: none; }
 
   .item-title {
@@ -1079,6 +1081,12 @@
     text-align: right;
     font-weight: 700;
     font-size: 12px;
+  }
+  .bar-sub {
+    margin: -4px 0 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--quiet);
   }
 
   .kv-row {
@@ -2134,6 +2142,19 @@
 
         <div class="divider-gap"></div>
 
+        <label class="toggle-row" for="chkSmall">
+          <div>
+            <div class="t-label">소규모·나홀로 제외</div>
+            <div class="t-desc">아파트 300세대·오피스텔 100실 미만 숨김 (빌라·미확인은 표시)</div>
+          </div>
+          <span class="switch">
+            <input id="chkSmall" type="checkbox">
+            <span></span>
+          </span>
+        </label>
+
+        <div class="divider-gap"></div>
+
         <label class="toggle-row" for="chkDaehang">
           <div>
             <div class="t-label">대항력 보증금 충당금 자동 반영</div>
@@ -2351,6 +2372,64 @@
     profit: '수익성·투자금 적합도',
     risk: '유찰·기일 리스크'
   };
+
+  // ── 규모(세대수·호수) 등급 — 거래량·환금성 25점 = 실거래량 15점 + 세대수·규모 10점 ──
+  // 건축물대장 기준 세대수(아파트 hhldCnt)·호수(오피스텔 hoCnt, 없으면 hhldCnt 폴백).
+  // 빌라·다세대 또는 미확인은 감점 없는 중립 6.5/10 (보통과 같은 점수).
+  const SIZE_NEUTRAL_SCORE = 6.5;
+  const SIZE_TRADE_SHARE = 15;
+  const SIZE_SCALE_SHARE = 10;
+  const SIZE_GRADES = {
+    '아파트': [[1000, 10.0, '대단지'], [500, 8.5, '양호'], [300, 6.5, '보통'], [100, 4.0, '소규모'], [0, 1.5, '나홀로']],
+    '오피스텔': [[300, 10.0, '대단지'], [150, 8.5, '양호'], [100, 6.5, '보통'], [50, 4.0, '소규모'], [0, 1.5, '나홀로']]
+  };
+
+  function sizeInfo(item) {
+    const type = item && item.type;
+    const b = (item && item.bldg) || null;
+    const isUnitType = type === '아파트' || type === '오피스텔';
+    const unitWord = type === '오피스텔' ? '실' : '세대';
+    const unknownLabel = type === '오피스텔' ? '호수 미확인' : '세대수 미확인';
+    // 예전 예시 데이터(FALLBACK_DATA)는 units 필드만 있으므로 확인된 값으로 같이 읽는다.
+    const unitFallback = isUnitType && !b && Number(item && item.units) > 0 ? Math.round(Number(item.units)) : null;
+    const rawCount = (b && b.status === 'ok' && Number(b.count) > 0) ? Math.round(Number(b.count)) : unitFallback;
+    if (isUnitType && rawCount > 0) {
+      const count = rawCount;
+      let grade = (b && b.grade) || null;
+      let score10 = b ? Number(b.score) : NaN;
+      if (!grade || !isFinite(score10)) {
+        const row = SIZE_GRADES[type].find(r => count >= r[0]);
+        grade = row[2];
+        score10 = row[1];
+      }
+      const small = grade === '소규모' || grade === '나홀로';
+      return {
+        known: true, type, count, unit: unitWord, grade, score10, small,
+        label: `총 ${count.toLocaleString()}${unitWord}`, unknownLabel
+      };
+    }
+    if (!isUnitType) {
+      return {
+        known: false, type, count: null, unit: null, grade: null, score10: SIZE_NEUTRAL_SCORE, small: false,
+        label: type === '오피스텔' || type === '아파트' ? unknownLabel : '빌라·다세대', unknownLabel
+      };
+    }
+    return {
+      known: false, type, count: null, unit: unitWord, grade: null, score10: SIZE_NEUTRAL_SCORE, small: false,
+      label: unknownLabel, unknownLabel
+    };
+  }
+
+  function fmtWeight(v) {
+    const r = Math.round(Number(v) * 10) / 10;
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+
+  function fmtUseAprDay(ymd) {
+    const s = String(ymd || '').replace(/\D/g, '');
+    if (s.length !== 8) return '';
+    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  }
   const ANCHOR_LABELS = {
     '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천',
     '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종',
@@ -2372,6 +2451,7 @@
     vol: '0',
     safe: 'true',
     overfail: 'hide',
+    small: 'show',
     sort: 'score'
   };
   const URL_KEYS = Object.keys(DEFAULT_STATE);
@@ -2408,6 +2488,7 @@
   const selVol = document.getElementById('selVol');
   const chkSafe = document.getElementById('chkSafe');
   const chkOverfail = document.getElementById('chkOverfail');
+  const chkSmall = document.getElementById('chkSmall');
   const chkDaehang = document.getElementById('chkDaehang');
   const overfailHint = document.getElementById('overfailHint');
   const overfailHintText = document.getElementById('overfailHintText');
@@ -2562,6 +2643,7 @@
     out.vol = validOption(selVol, s.vol) || DEFAULT_STATE.vol;
     out.safe = (s.safe === 'false' || s.safe === '0' || s.safe === false) ? 'false' : 'true';
     out.overfail = (s.overfail === 'show' || s.overfail === 'false' || s.overfail === false) ? 'show' : 'hide';
+    out.small = (s.small === 'hide' || s.small === 'true' || s.small === true) ? 'hide' : 'show';
     out.sort = validOption(selSort, s.sort) || DEFAULT_STATE.sort;
     return out;
   }
@@ -2581,6 +2663,7 @@
     selVol.value = st.vol;
     chkSafe.checked = st.safe === 'true';
     chkOverfail.checked = st.overfail !== 'show';
+    chkSmall.checked = st.small === 'hide';
     selSort.value = st.sort;
     syncBudgetChips();
     syncStyleUI(st.style);
@@ -2612,6 +2695,7 @@
       vol: selVol.value,
       safe: chkSafe.checked ? 'true' : 'false',
       overfail: chkOverfail.checked ? 'hide' : 'show',
+      small: chkSmall.checked ? 'hide' : 'show',
       sort: selSort.value
     };
   }
@@ -2893,11 +2977,18 @@
     const dday = item.dday == null ? null : Number(item.dday);
 
     // ── v2 정밀 배점: 5개 항목을 0~100으로 계산한 뒤 스타일 가중치(합 100)로 환산 ──
-    // ① 거래량·환금성
+    // ① 거래량·환금성 — 실거래량 15점 + 세대수·호수 규모 10점으로 내부 분할(합 25점)
     const hasTradeVol = item.marketBasis === 'trades' && item.vol != null;
     const volumeScore = hasTradeVol
       ? Math.min(100, vol / 2.5 * 80 + 20)
       : (item.type === '아파트' ? 45 : item.type === '오피스텔' ? 35 : item.type === '빌라' ? 25 : 30);
+    const sz = sizeInfo(item);
+    const volWeight = (STYLE_PRESETS[currentStyle] || STYLE_PRESETS.balanced).weights.volume;
+    const volShare = volWeight * SIZE_TRADE_SHARE / 25;   // 밸런스형 15점
+    const sizeShare = volWeight * SIZE_SCALE_SHARE / 25;  // 밸런스형 10점
+    const tradeContrib = volumeScore * volShare / 100;    // 실거래량 기여점
+    const sizeContrib = sz.score10 * sizeShare / 10;      // 세대수·규모 기여점(0~10점 → 기여점)
+    const volumeBlend = volWeight > 0 ? (tradeContrib + sizeContrib) * 100 / volWeight : 0;
 
     // ② 가격·안전마진 (할인율 0/10/20/30/40% → 0/40/70/90/100 선형 보간)
     let marginScore = 0;
@@ -2932,7 +3023,7 @@
     const riskScore = failScore + ddayScore;
     const overFail = fails >= 6 || bidToAppraisal < 0.30;
 
-    const comps = { volume: volumeScore, margin: marginScore, trust: trustScore, profit: profitScore, risk: riskScore };
+    const comps = { volume: volumeBlend, margin: marginScore, trust: trustScore, profit: profitScore, risk: riskScore };
     const styleDef = STYLE_PRESETS[currentStyle] || STYLE_PRESETS.balanced;
     const weights = styleDef.weights;
     const contrib = {};
@@ -2961,6 +3052,7 @@
       assumedMode, daehangOn: daehangAssumeOn,
       repair, eviction,
       comps, contrib, weights, styleKey: currentStyle, styleLabel: styleDef.label,
+      volumeScore, tradeContrib, sizeContrib, volShare, sizeShare, size: sz,
       parts: comps
     };
   }
@@ -3412,6 +3504,40 @@
       </div>`;
   }
 
+  function buildBuildingSection(item) {
+    const sz = sizeInfo(item);
+    const b = item.bldg || {};
+    const isUnitType = item.type === '아파트' || item.type === '오피스텔';
+    const countLabel = item.type === '오피스텔' ? '총 호수' : '총 세대수';
+    let rows = '';
+    let note = '';
+    if (sz.known) {
+      rows += `<div class="kv-row"><span class="k">${countLabel}</span><span class="v">총 ${sz.count.toLocaleString()}${sz.unit}</span></div>`;
+      rows += `<div class="kv-row"><span class="k">규모 등급</span><span class="v">${esc(sz.grade)} · ${sz.score10.toFixed(1)}/10</span></div>`;
+      note = '건축물대장 기준 세대수·호수예요. 거래량·환금성 25점 중 실거래량 15점 + 세대수·규모 10점으로 반영해요.';
+    } else if (isUnitType) {
+      rows += `<div class="kv-row"><span class="k">${countLabel}</span><span class="v" style="color:var(--quiet)">${esc(sz.label)}</span></div>`;
+      rows += `<div class="kv-row"><span class="k">규모 등급</span><span class="v" style="color:var(--quiet)">중립 6.5/10 (감점 없음)</span></div>`;
+      note = '건축물대장에서 세대수·호수를 확인하지 못해 규모 점수를 중립(6.5/10)으로 둬서 감점이 없어요.';
+    } else {
+      rows += `<div class="kv-row"><span class="k">건물 유형</span><span class="v">빌라·다세대</span></div>`;
+      rows += `<div class="kv-row"><span class="k">규모 등급</span><span class="v" style="color:var(--quiet)">중립 6.5/10 (감점 없음)</span></div>`;
+      note = '빌라·다세대는 규모 점수를 중립(6.5/10)으로 둬서 감점이 없어요.';
+    }
+    const apr = fmtUseAprDay(b.useAprDay);
+    if (apr) rows += `<div class="kv-row"><span class="k">사용승인일</span><span class="v">${esc(apr)}</span></div>`;
+    if (b.parkCnt != null && Number(b.parkCnt) > 0) {
+      rows += `<div class="kv-row"><span class="k">총 주차대수</span><span class="v">${Number(b.parkCnt).toLocaleString()}대</span></div>`;
+    }
+    if (b.name) rows += `<div class="kv-row"><span class="k">단지·건물명</span><span class="v">${esc(b.name)}</span></div>`;
+    return `
+      <div class="subcard" id="bldgSection">
+        <h3>건물·단지 정보</h3>
+        ${rows}
+        <p class="sheet-note">${esc(note)}</p>
+      </div>`;
+  }
+
   function buildRightsSection(item) {
     const leases = item.leases || [];
     const rights = item.rightsList || [];
@@ -3544,6 +3670,7 @@
     const volMin = Number(selVol.value);
     const safeOnly = chkSafe.checked;
     const hideOverfail = chkOverfail.checked;
+    const hideSmall = chkSmall.checked;
     const sortBy = selSort.value;
 
     const isNation = region === '전국';
@@ -3554,6 +3681,7 @@
 
     const rows = [];
     let overfailSkipped = 0;
+    let smallSkipped = 0;
     newTodayCount = 0;
     for (const item of ITEMS) {
       const m = calcMetrics(item);
@@ -3584,6 +3712,8 @@
       if (newOnly && !freshToday) continue;
       if (!favOnly && !newOnly && budget < 99999 && m.cashNeeded > budget * 1.35) continue;
       if (!favOnly && hideOverfail && m.overFail) { overfailSkipped++; continue; }
+      // 소규모·나홀로 제외: 아파트 300세대 미만·오피스텔 100실 미만만 숨김 (빌라·미확인은 표시)
+      if (hideSmall && m.size.known && m.size.small) { smallSkipped++; continue; }
       rows.push({ item, m });
     }
 
@@ -3611,7 +3741,7 @@
     const soonCount = rows.filter(r => r.item.dday != null && Number(r.item.dday) <= 7).length;
     statSoon.innerHTML = `${soonCount}<small>건</small>`;
     const showOverfailHint = hideOverfail && !favOnly && overfailSkipped > 0;
-    liveSummary.textContent = `조건 통과 물건 ${rows.length}건, 7일 내 기일 임박 ${soonCount}건.${newOnly ? ` 오늘 신규만 ${rows.length}건.` : ''}${showOverfailHint ? ` 과유찰·초저가 제외 ${overfailSkipped}건.` : ''}`;
+    liveSummary.textContent = `조건 통과 물건 ${rows.length}건, 7일 내 기일 임박 ${soonCount}건.${newOnly ? ` 오늘 신규만 ${rows.length}건.` : ''}${showOverfailHint ? ` 과유찰·초저가 제외 ${overfailSkipped}건.` : ''}${hideSmall && smallSkipped > 0 ? ` 소규모·나홀로 제외 ${smallSkipped}건.` : ''}`;
 
     if (overfailHint) {
       overfailHint.hidden = !showOverfailHint;
@@ -3657,6 +3787,15 @@
         : `<span class="tag">D-${esc(item.dday)}</span>`;
       const roundTag = (item.schedules || []).length >= 2
         ? `<span class="tag rounds">예정 ${esc(item.schedules.length)}회차 · 빠른 회차 기준</span>` : '';
+      // 규모 배지 — 확인된 경우만(조용히), 미확인은 '세대수 미확인', 빌라는 별도 배지 없음
+      let sizeTag = '';
+      if (item.type === '아파트' || item.type === '오피스텔') {
+        if (m.size.known) {
+          sizeTag = `<span class="tag size${m.size.small ? ' warn' : ''}">${esc(m.size.label)}${m.size.small ? ` · ${esc(m.size.grade)}` : ''}</span>`;
+        } else {
+          sizeTag = `<span class="tag size">${esc(m.size.label)}</span>`;
+        }
+      }
       const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
       const gradeCls = m.grade.toLowerCase();
       const distTxt = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';
@@ -3689,6 +3828,7 @@
                 ${roundTag}
                 <span class="tag">유찰 ${esc(item.fails == null ? 0 : item.fails)}회</span>
                 <span class="tag">${esc(item.type || '기타')}</span>
+                ${sizeTag}
                 ${marketTag}
                 ${rightTag}
                 ${overTag}
@@ -4376,7 +4516,8 @@
       return `<label class="check-item"><input type="checkbox" data-chk="${escAttr(id)}:${i}" ${checked}><span>${esc(txt)}</span></label>`;
     }).join('');
 
-    const unitsTxt = item.units ? `${Number(item.units).toLocaleString()}세대` : '세대수 미상';
+    const unitsTxt0 = item.units ? `${Number(item.units).toLocaleString()}세대` : '세대수 미상';
+    const unitsTxt = m.size.known ? `총 ${m.size.count.toLocaleString()}${m.size.unit}` : (m.size.type === '아파트' || m.size.type === '오피스텔' ? m.size.label : unitsTxt0);
     const yearTxt = item.year ? `준공 ${item.year}년` : '준공연도 미상';
     const volTxt = item.vol == null ? '미확인' : `${Number(item.vol).toFixed(1)}건`;
     const marketRowLabel = m.marketIsAppraisal ? '감정가 (시세 미확인)' : '최근 실거래 시세 (예상 매도가)';
@@ -4396,6 +4537,7 @@
             <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, b.comp))}%"></div></div>
             <span class="bar-score">${b.contrib.toFixed(1)}/${b.weight}</span>
           </div>
+          ${b.key === 'volume' ? `<div class="bar-sub">실거래량 ${m.tradeContrib.toFixed(1)}/${fmtWeight(m.volShare)} · 세대수(호수) ${m.sizeContrib.toFixed(1)}/${fmtWeight(m.sizeShare)} (${m.size.known ? `${esc(m.size.label)} · ${esc(m.size.grade)}` : (m.size.type === '아파트' || m.size.type === '오피스텔' ? `${esc(m.size.label)} · 중립` : '빌라·다세대 · 중립')})</div>` : ''}
         `).join('')}
         <p class="style-line">항목 점수(0~100): ${bars.map(b => `${esc(b.label)} ${Math.round(b.comp)}`).join(' · ')}</p>
       </div>
@@ -4403,6 +4545,7 @@
       ${buildScheduleSection(item)}
       ${buildAreaSection(item)}
       ${buildAppraisalSection(item)}
+      ${buildBuildingSection(item)}
       ${buildRightsSection(item)}
       ${buildNotesSection(item)}
 
@@ -4970,6 +5113,24 @@
     return out;
   }
 
+  function cleanBldg(b) {
+    if (!b || typeof b !== 'object') return null;
+    const st = String(b.status || '');
+    if (st !== 'ok' && st !== 'not_found' && st !== 'neutral') return null;
+    const num = v => (v == null || !isFinite(Number(v))) ? null : Number(v);
+    return {
+      status: st,
+      source: typeof b.source === 'string' ? b.source : null,
+      count: num(b.count),
+      unit: (b.unit === '세대' || b.unit === '실') ? b.unit : null,
+      grade: typeof b.grade === 'string' ? b.grade : null,
+      score: num(b.score),
+      parkCnt: num(b.parkCnt),
+      useAprDay: (typeof b.useAprDay === 'string' && /^\d{8}$/.test(b.useAprDay)) ? b.useAprDay : null,
+      name: (typeof b.name === 'string' && b.name.trim()) ? b.name.trim() : null
+    };
+  }
+
   function normalizeItems(rawItems) {
     return rawItems.map((it, idx) => {
       const leases = cleanLeases(it.leases);
@@ -5003,6 +5164,7 @@
         note: cleanNote(it.note),
         year: it.year == null ? null : Number(it.year),
         units: it.units == null ? null : Number(it.units),
+        bldg: cleanBldg(it.bldg),
         sourceUrl: it.sourceUrl || null,
         thumb: (typeof it.thumb === 'string' && /^https?:\/\//i.test(it.thumb.trim())) ? it.thumb.trim() : null,
         photos: cleanPhotos(it.photos),
@@ -5100,6 +5262,7 @@
   selVol.addEventListener('change', () => commit());
   chkSafe.addEventListener('change', () => commit());
   chkOverfail.addEventListener('change', () => commit());
+  chkSmall.addEventListener('change', () => commit());
   chkDaehang.addEventListener('change', () => setDaehangAssume(chkDaehang.checked));
   selSort.addEventListener('change', () => commit());
 
