@@ -1015,16 +1015,16 @@
     border-top: 1px solid var(--fill-strong);
     vertical-align: top;
   }
-  .sched-table tr.is-best td {
+  .sched-table tr.is-cur td {
     background: var(--blue-bg);
     border-top-color: transparent;
     font-weight: 700;
   }
-  .sched-table tr.is-best td:first-child {
+  .sched-table tr.is-cur td:first-child {
     padding-left: 8px;
     border-radius: 10px 0 0 10px;
   }
-  .sched-table tr.is-best td:last-child {
+  .sched-table tr.is-cur td:last-child {
     padding-right: 8px;
     border-radius: 0 10px 10px 0;
   }
@@ -1045,7 +1045,7 @@
     white-space: nowrap;
   }
   .sched-cur { background: var(--blue); color: #fff; }
-  .sched-best { background: var(--blue-bg); color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+  .sched-best { background: transparent; color: var(--quiet); box-shadow: inset 0 0 0 1px var(--fill-strong); }
   .sched-dday { white-space: nowrap; font-weight: 700; }
   .sched-price { white-space: nowrap; font-weight: 700; }
   .sched-note {
@@ -3356,11 +3356,11 @@
     const bestMin = Math.min(...minVals);
     const rows = sched.map(s => {
       const isBest = s.minBid != null && s.minBid === bestMin;
-      const isCur = s.id === item.id;
+      const isCur = s.id === item.id;  // 대표 회차 = 가장 빠른 입찰 회차(schedules[0])
       const ddayTxt = s.dday == null ? '—' : `D-${s.dday}`;
-      const badges = `${isCur ? '<span class="sched-cur">현재 표시</span>' : ''}${isBest ? '<span class="sched-best">최저가</span>' : ''}`;
+      const badges = `${isCur ? '<span class="sched-cur">현재 표시</span>' : (isBest ? '<span class="sched-best">최저가</span>' : '')}`;
       return `
-        <tr class="${isBest ? 'is-best' : ''}">
+        <tr class="${isCur ? 'is-cur' : ''}">
           <td>
             <div class="sched-date"><span class="sched-round">${esc(s.round)}차</span>${esc(fmtBidDate(s.bidDate))}</div>
             ${badges ? `<div class="sched-badges">${badges}</div>` : ''}
@@ -3371,14 +3371,14 @@
     }).join('');
     return `
       <div class="subcard sched-card">
-        <h3>예정 공매 차수 <span class="count">${multi ? `총 ${sched.length}회차 · 최저가 기준` : '1회차'}</span></h3>
+        <h3>예정 공매 차수 <span class="count">${multi ? `총 ${sched.length}회차 · 빠른 회차 기준` : '1회차'}</span></h3>
         <div class="sched-scroll">
           <table class="sched-table">
             <thead><tr><th>입찰일</th><th>D-day</th><th>최저입찰가</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-        ${multi ? '<p class="sched-note">회차가 지날수록 최저입찰가가 내려갑니다. 카드·점수·시뮬레이션은 가장 낮은 최저가 회차(현재 표시) 기준이에요.</p>' : ''}
+        ${multi ? '<p class="sched-note">카드·점수·시뮬레이션은 가장 빠른 입찰 회차(현재 표시) 기준이에요. 이후 차수별 내려가는 최저가도 위 표에서 확인할 수 있어요.</p>' : ''}
       </div>`;
   }
 
@@ -3656,7 +3656,7 @@
         ? `<span class="tag">기일 미정</span>`
         : `<span class="tag">D-${esc(item.dday)}</span>`;
       const roundTag = (item.schedules || []).length >= 2
-        ? `<span class="tag rounds">예정 ${esc(item.schedules.length)}회차 · 최저가 기준</span>` : '';
+        ? `<span class="tag rounds">예정 ${esc(item.schedules.length)}회차 · 빠른 회차 기준</span>` : '';
       const profitCls = m.netProfit >= 0 ? 'pos' : 'neg';
       const gradeCls = m.grade.toLowerCase();
       const distTxt = m.distKm != null ? ` · ${m.distRefLabel} 기준 ${m.distKm}km` : '';

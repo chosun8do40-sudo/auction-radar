@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2026-12-26T11:13:38+09:00",
+ "updated_at": "2026-12-26T16:31:39+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
@@ -161,6 +161,17 @@
    "addresstype": "quarter"
   },
   "nominatim:경기도 광주시 목현동 84-4": {
+   "status": "miss"
+  },
+  "nominatim:경기도 광주시 신현동": {
+   "status": "ok",
+   "lat": 37.36536,
+   "lng": 127.15978,
+   "precision": "dong",
+   "display_name": "신현동, 동막골, 광주시, 경기도, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 광주시 신현동 578-2": {
    "status": "miss"
   },
   "nominatim:경기도 광주시 쌍령동": {
@@ -359,6 +370,17 @@
    "display_name": "성남동, 중원구, 성남시, 경기도, 13366, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:경기도 수원시 팔달구 우만동": {
+   "status": "ok",
+   "lat": 37.28433,
+   "lng": 127.03279,
+   "precision": "dong",
+   "display_name": "우만동, 팔달구, 수원시, 경기도, 16239, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 수원시 팔달구 우만동 484": {
+   "status": "miss"
+  },
   "nominatim:경기도 안산시 단원구 와동": {
    "status": "ok",
    "lat": 37.340333,
@@ -368,6 +390,17 @@
    "addresstype": "quarter"
   },
   "nominatim:경기도 안산시 단원구 와동 263-2": {
+   "status": "miss"
+  },
+  "nominatim:경기도 안산시 상록구 본오동": {
+   "status": "ok",
+   "lat": 37.292874,
+   "lng": 126.86684,
+   "precision": "dong",
+   "display_name": "본오동, 상록구, 안산시, 경기도, 15550, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 안산시 상록구 본오동 888-14": {
    "status": "miss"
   },
   "nominatim:경기도 안성시 공도읍": {
@@ -1862,6 +1895,14 @@
    "display_name": "간석동, 간석1동, 남동구, 인천광역시, 21506, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:인천광역시 남동구 구월동 1089-2": {
+   "status": "ok",
+   "lat": 37.449345,
+   "lng": 126.708084,
+   "precision": "dong",
+   "display_name": "구월동, 구월1동, 남동구, 인천광역시, 21564, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:인천광역시 남동구 구월동 1109-5": {
    "status": "ok",
    "lat": 37.449345,
@@ -1917,6 +1958,14 @@
    "precision": "dong",
    "display_name": "숭의동, 숭의2동, 미추홀구, 인천광역시, 22169, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 미추홀구 숭의동 33-227": {
+   "status": "ok",
+   "lat": 37.463329,
+   "lng": 126.648981,
+   "precision": "dong",
+   "display_name": "인천광역시 청소년회관, 숭의동, 숭의2동, 미추홀구, 인천광역시, 22169, 대한민국",
+   "addresstype": "plot"
   },
   "nominatim:인천광역시 미추홀구 숭의동 359-1": {
    "status": "ok",

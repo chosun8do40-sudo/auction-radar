@@ -47,12 +47,13 @@
     상세 조회가 실패한 물건은 기존 `thumb` 만 유지하고 전체 수집은 계속한다.
   - 예상 낙찰가율 0.92, 수리·명도비 0원, 권리상태 '확인 필요'는 보수적 기본 가정값이다(meta.assumptions 에 기록).
 
-500건 · 증분 캐시 (2026-12-24 개편, 2026-12-26 중복 회차 제거)
+500건 · 증분 캐시 (2026-12-24 개편, 2026-12-26 중복 회차 제거 · 대표 = 가장 빠른 입찰 회차)
   - 목록을 최대 `ONBID_MAX_PAGES`(20)페이지까지 훑어(페이지당 1000건) 지분(alcYn=Y)·상가/토지 등 비주거·마감·기간 밖·
     가격 결측을 빼고, **과유찰(유찰 6회 이상 또는 최저가/감정가 30% 미만)을 선정 전에 먼저 제외**한다.
   - 필터를 통과한 후보는 **같은 `caseNo`(물건관리번호) 단위로 묶어 대표 1건만 남긴다**(caseNo가 비면 정규화 제목 키로 폴백).
-    대표는 **최저 `minBid` 회차(동률이면 `bidDate`가 가장 늦은 회차)** 이고, 그 객체에 예정된 모든 회차의
-    `schedules` 배열(`{id, bidDate, dday, minBid, round}` — bidDate 오름차순, round는 1부터)을 붙인다.
+    대표는 **`bidDate`(입찰일)가 가장 빠른 회차**(동률이면 `minBid`가 가장 낮은 회차, 그래도 같으면 `id` 오름차순)이고,
+    그 객체에 예정된 모든 회차의 `schedules` 배열(`{id, bidDate, dday, minBid, round}` — bidDate 오름차순, 같은 날이면 minBid·id 순, round는 1부터)을 붙인다.
+    따라서 `schedules[0]`이 항상 대표 회차(`id`·`bidDate`·`minBid` 일치)다.
     `isNewToday`는 그룹 내 회차 중 하나라도 오늘 신규·갱신이면 true, `mdfcnDt`/`updatedDate`는 그룹 최신값이다.
   - 남은 고유 주거용(아파트·오피스텔·빌라)에서 최대 `--max-items`(기본 500)건을 유형 쿼터(아파트 우선 최대 40%)와
     시·도 라운드로빈으로 고른다(`--max-per-region` 기본 0 = 시·도 상한 없음). 선정 뒤 `id`·`caseNo` 중복 0건과
@@ -1745,15 +1746,24 @@ def case_group_key(ob: OnbidNorm) -> str:
     return "title:" + re.sub(r"\s+", " ", ob.title or "").strip().lower()
 
 
+def _round_order_key(ob: OnbidNorm) -> tuple[float, int, str]:
+    """같은 caseNo 회차의 정렬·대표 선정 공통 키 — bidDate 오름차순, 동률이면 minBid 오름차순, 그다음 id 오름차순.
+
+    pick_group_representative(대표 = min 키)와 build_record의 schedules 정렬이 같은 키를 쓰므로
+    항상 schedules[0]이 대표 회차와 일치한다(bidDate가 같은 회차가 둘 이상이어도 어긋나지 않는다).
+    """
+    ts = ob.bid_end.timestamp() if ob.bid_end else float("inf")
+    bid = ob.min_bid_man if ob.min_bid_man is not None else 10**12
+    return (ts, bid, ob.id)
+
+
 def pick_group_representative(members: list[tuple[OnbidNorm, dict[str, Any]]]) -> tuple[OnbidNorm, dict[str, Any]]:
-    """회차 그룹의 대표 1건 — 최저 minBid가 가장 낮은 회차(동률이면 bidDate가 가장 나중 회차)."""
-    return min(
-        members,
-        key=lambda m: (
-            m[0].min_bid_man if m[0].min_bid_man is not None else 10**12,
-            -(m[0].bid_end.timestamp() if m[0].bid_end else 0.0),
-        ),
-    )
+    """회차 그룹의 대표 1건 — bidDate(입찰일)가 가장 빠른 회차.
+
+    동률이면 minBid가 가장 낮은 회차, 그래도 같으면 id 오름차순으로 결정적으로 고른다.
+    build_record의 schedules(bidDate 오름차순, 동률이면 minBid·id 순)에서 schedules[0]이 이 대표 회차와 일치한다.
+    """
+    return min(members, key=lambda m: _round_order_key(m[0]))
 
 
 @dataclass
@@ -1856,7 +1866,7 @@ def build_record(
     group = [g for g in (ob.schedule_group or []) if g.bid_end is not None]
     if not any(g.id == ob.id for g in group):
         group.append(ob)
-    group.sort(key=lambda g: (g.bid_end.timestamp() if g.bid_end else float("inf"), g.id))
+    group.sort(key=_round_order_key)
     schedules: list[dict[str, Any]] = []
     for idx, g in enumerate(group, start=1):
         schedules.append({
@@ -1909,7 +1919,7 @@ def build_record(
         "mdfcnDt": mdfcn_dt,             # 온비드 공고 수정일시(YYYYMMDDHHMMSS) — '오늘 신규·갱신' 판단 기준(그룹 최신)
         "updatedDate": mdfcn_iso(mdfcn_dt),
         "isNewToday": is_new_today,       # 그룹 내 회차 중 하나라도 오늘 신규·갱신이면 true
-        "schedules": schedules,           # 예정 공매 차수(입찰일 오름차순) — 최저가 회차가 대표
+        "schedules": schedules,           # 예정 공매 차수(입찰일 오름차순) — 대표 = 가장 빠른 입찰 회차(schedules[0])
         "lat": None,  # 온비드 목록 API는 좌표 미제공 → 지오코딩 모듈이 채운다
         "lng": None,
         "coordBasis": None,  # address / dong / sigungu / province (지오코딩 해석 기준)
@@ -2036,11 +2046,8 @@ def pick_candidates(
     eligible: dict[str, dict[str, list[tuple[tuple[int, float, int], OnbidNorm, dict[str, Any]]]]] = {}
     for members in by_case.values():
         rep_ob, rep_raw = pick_group_representative(members)
-        # 예정된 모든 회차(bidDate 오름차순) — 대표 1건의 schedules로 실린다
-        ordered = sorted(
-            (m_ob for m_ob, _ in members),
-            key=lambda o: (o.bid_end.timestamp() if o.bid_end else float("inf"), o.id),
-        )
+        # 예정된 모든 회차(bidDate 오름차순, 동률이면 minBid·id 순) — 대표 1건의 schedules로 실리고 schedules[0]이 대표다
+        ordered = sorted((m_ob for m_ob, _ in members), key=_round_order_key)
         rep_ob.schedule_group = ordered
         fresh = 0 if any(o.mdfcn_dt and o.mdfcn_dt[:8] == today_str for o in ordered) else 1  # 오늘 신규·갱신은 같은 구역 안에서 먼저
         ratio = rep_ob.price_ratio if rep_ob.price_ratio is not None else 1.0
@@ -2833,13 +2840,13 @@ def self_test() -> int:
     assert old_counts["new_today"] == 0 and old_items[0]["isNewToday"] is False, old_counts
     assert old_items[0]["updatedDate"] == "2025-01-01T09:00:00+09:00", old_items[0]
 
-    # 중복 회차 제거: 같은 caseNo의 예정 입찰 회차들은 대표 1건(최저 minBid, 동률이면 늦은 bidDate)으로 묶고 schedules를 단다
+    # 중복 회차 제거: 같은 caseNo의 예정 입찰 회차들은 대표 1건(가장 빠른 bidDate, 동률이면 낮은 minBid, 그다음 id 순)으로 묶고 schedules를 단다
     d5 = (today + dt.timedelta(days=5)).strftime("%Y%m%d%H%M")
     d7 = (today + dt.timedelta(days=7)).strftime("%Y%m%d%H%M")
     d9 = (today + dt.timedelta(days=9)).strftime("%Y%m%d%H%M")
-    r1 = dict(ok_raw, pbctCdtnNo="9000011", lowstBidPrcIndctCont="260000000", cltrBidEndDt=d5, mdfcnDt="20261201090000")
-    r3 = dict(ok_raw, pbctCdtnNo="9000013", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d7, mdfcnDt="20261201090000")  # 최저가 동률·더 이른 회차
-    r2 = dict(ok_raw, pbctCdtnNo="9000012", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d9, mdfcnDt=today_str + "070000")  # 최저가 동률·가장 늦은 회차 → 대표
+    r1 = dict(ok_raw, pbctCdtnNo="9000011", lowstBidPrcIndctCont="260000000", cltrBidEndDt=d5, mdfcnDt="20261201090000")  # 가장 빠른 회차 → 대표
+    r3 = dict(ok_raw, pbctCdtnNo="9000013", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d7, mdfcnDt="20261201090000")  # 최저가이나 더 늦은 회차
+    r2 = dict(ok_raw, pbctCdtnNo="9000012", lowstBidPrcIndctCont="208000000", cltrBidEndDt=d9, mdfcnDt=today_str + "070000")  # 최저가 동률·가장 늦은 회차
     other = dict(ok_raw, cltrMngNo="2026-0100-000014", pbctCdtnNo="9000014", cltrBidEndDt=d5, mdfcnDt="20261201090000")
     dupe_stats: dict[str, Any] = {}
     dupe_pk = pick_candidates([r1, r3, r2, other], today, max_items=10, max_per_region=0, stats=dupe_stats)
@@ -2852,14 +2859,31 @@ def self_test() -> int:
         molit_linked=False, max_per_region=0, schedule_groups=sg,
     )
     rep = next(r for r in dupe_items if r["caseNo"] == "2026-0100-000009")
-    assert rep["id"] == "onbid-2026-0100-000009-9000012" and rep["minBid"] == 20800, rep
+    assert rep["id"] == "onbid-2026-0100-000009-9000011" and rep["minBid"] == 26000 and rep["dday"] == 5, rep
     assert [s["round"] for s in rep["schedules"]] == [1, 2, 3], rep["schedules"]
     assert [s["minBid"] for s in rep["schedules"]] == [26000, 20800, 20800] and [s["dday"] for s in rep["schedules"]] == [5, 7, 9], rep["schedules"]
-    assert rep["schedules"][2]["id"] == "onbid-2026-0100-000009-9000012" and rep["schedules"][0]["bidDate"].endswith("+09:00"), rep["schedules"]
-    assert rep["isNewToday"] is True and rep["mdfcnDt"] == today_str + "070000", rep  # 그룹 내 오늘 갱신(대표) + 가장 최신 mdfcnDt
+    assert rep["schedules"][0]["id"] == "onbid-2026-0100-000009-9000011" and rep["schedules"][2]["id"] == "onbid-2026-0100-000009-9000012", rep["schedules"]
+    assert rep["schedules"][0]["bidDate"].endswith("+09:00") and rep["schedules"][0]["bidDate"] == rep["bidDate"], rep["schedules"]
+    assert rep["schedules"][0]["minBid"] == rep["minBid"] and rep["schedules"][0]["dday"] == rep["dday"], rep  # 대표 = schedules[0]
+    assert rep["schedules"][0]["bidDate"] < rep["schedules"][1]["bidDate"] < rep["schedules"][2]["bidDate"], rep["schedules"]
+    assert rep["isNewToday"] is True and rep["mdfcnDt"] == today_str + "070000", rep  # 그룹 내 오늘 갱신(r2) + 가장 최신 mdfcnDt
     other_it = next(r for r in dupe_items if r["caseNo"] == "2026-0100-000014")
     assert len(other_it["schedules"]) == 1 and other_it["schedules"][0]["round"] == 1 and other_it["isNewToday"] is False, other_it
     assert dupe_counts["with_schedules"] == 2 and dupe_counts["multi_round_items"] == 1, dupe_counts
+    # 대표 회차 = schedules[0] 자동 점검(validate_items)도 통과해야 한다
+    v_sum = validate_items(dupe_items, max_items=0)
+    assert v_sum["schedule0_mismatch"] == 0 and v_sum["schedule_unsorted"] == 0, v_sum
+    # 타이브레이크: 같은 bidDate면 minBid가 낮은 쪽, 둘 다 같으면 id 오름차순
+    _tb_base = dict(id="onbid-2026-0100-000009-9000021", title=ok_raw["onbidCltrNm"], addr="", region=None, sgg_code=None,
+                    type="빌라", appraisal_man=10000, min_bid_man=5000, bid_end=parse_bid_end(d7), fails=1,
+                    area_sqm=None, court="", case_no="2026-0100-000009", source_url=None, price_ratio=0.5)
+    _tb = OnbidNorm(**_tb_base)
+    _tb_hi = OnbidNorm(**dict(_tb_base, id="onbid-2026-0100-000009-9000022", min_bid_man=6000))
+    assert pick_group_representative([(_tb_hi, {}), (_tb, {})])[0].id.endswith("9000021")
+    # 같은 bidDate 회차가 둘 이상이어도 schedules 정렬키(bidDate, minBid, id)가 대표 선정과 같아 schedules[0] == 대표
+    assert sorted([_tb_hi, _tb], key=_round_order_key)[0].id.endswith("9000021"), "same-day tie must sort by minBid"
+    _tb_a = OnbidNorm(**dict(_tb_base, id="onbid-2026-0100-000009-9000023"))
+    assert pick_group_representative([(_tb, {}), (_tb_a, {})])[0].id.endswith("9000021")  # 같은 날·같은 가격 → id 오름차순
     # 제목 중복은 합치지 않고 점검 수치로만 남긴다(다른 caseNo면 다른 물건) — 여기서는 other가 같은 제목이라 1건
     assert dupe_counts["unique_case_no"] == 2 and dupe_counts["unique_titles"] == 1 and dupe_counts["duplicate_titles"] == 1, dupe_counts
     # caseNo가 비어 있을 때만 정규화 제목 키로 폴백
@@ -3070,6 +3094,32 @@ def validate_items(items: list[dict[str, Any]], max_items: int, onbid_pages: int
     dup_title_rows = sum(v - 1 for v in titles.values() if v > 1)
     with_schedules = sum(1 for r in items if r.get("schedules"))
     multi_round = sum(1 for r in items if len(r.get("schedules") or []) > 1)
+    # 대표 회차 점검: 모든 회차 보유 물건에서 대표(id·bidDate·minBid·dday)가 schedules[0](가장 빠른 입찰 회차)과 일치해야 한다
+    schedule0_match = 0
+    schedule0_mismatch = 0
+    schedule_unsorted = 0
+    for r in items:
+        sc = r.get("schedules") or []
+        if not sc:
+            continue
+        first = sc[0]
+        if (
+            first.get("id") == r.get("id")
+            and first.get("bidDate") == r.get("bidDate")
+            and first.get("minBid") == r.get("minBid")
+            and first.get("dday") == r.get("dday")
+        ):
+            schedule0_match += 1
+        else:
+            schedule0_mismatch += 1
+        dates = [s.get("bidDate") or "" for s in sc]
+        rounds = [s.get("round") for s in sc]
+        if dates != sorted(dates) or rounds != list(range(1, len(sc) + 1)):
+            schedule_unsorted += 1
+    multi_first_match = sum(
+        1 for r in items
+        if len(r.get("schedules") or []) > 1 and (r["schedules"][0].get("id") == r.get("id"))
+    )
     summary = {
         "items": len(items),
         "unique_ids": len(ids),
@@ -3080,15 +3130,24 @@ def validate_items(items: list[dict[str, Any]], max_items: int, onbid_pages: int
         "duplicate_title_rows": dup_title_rows,
         "with_schedules": with_schedules,
         "multi_round_items": multi_round,
+        "schedule0_match": schedule0_match,
+        "schedule0_mismatch": schedule0_mismatch,
+        "multi_round_first_match": multi_first_match,
+        "schedule_unsorted": schedule_unsorted,
     }
     log(
         f"      [검증] items={len(items)}/{max_items} · 고유 id={len(ids)} · 고유 caseNo={len(cases)} "
         f"(caseNo 중복 {len(dup_cases)}건) · 고유 title={len(titles)} (title 중복 {dup_title_rows}건) · "
-        f"schedules 보유 {with_schedules}건(2회차 이상 {multi_round}건)"
+        f"schedules 보유 {with_schedules}건(2회차 이상 {multi_round}건) · 대표=schedules[0] {schedule0_match}/{with_schedules}건"
+        f"(다회차 {multi_first_match}/{multi_round}건)"
     )
     if dup_ids or dup_cases:
         raise RuntimeError(
             f"중복 물건이 남아 있습니다 — id 중복 {len(dup_ids)}건, caseNo 중복 {len(dup_cases)}건"
+        )
+    if schedule0_mismatch or schedule_unsorted:
+        raise RuntimeError(
+            f"대표 회차가 가장 빠른 입찰 회차(schedules[0])와 어긋납니다 — 불일치 {schedule0_mismatch}건, 정렬 이상 {schedule_unsorted}건"
         )
     if max_items and len(items) < max_items:
         pages_hint = f" --onbid-pages를 {onbid_pages}보다 늘려" if onbid_pages else " --onbid-pages를 늘려"
