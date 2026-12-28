@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2026-12-26T16:31:39+09:00",
+ "updated_at": "2026-12-28T12:08:36+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
@@ -188,6 +188,17 @@
   "nominatim:경기도 광주시 쌍령동 418-29": {
    "status": "miss"
   },
+  "nominatim:경기도 광주시 회덕동": {
+   "status": "ok",
+   "lat": 37.43583,
+   "lng": 127.2432,
+   "precision": "dong",
+   "display_name": "회덕동, 탄벌동, 광주시, 경기도, 12766, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 광주시 회덕동 156-119": {
+   "status": "miss"
+  },
   "nominatim:경기도 구리시 갈매동 665": {
    "status": "ok",
    "lat": 37.631056,
@@ -236,6 +247,14 @@
   },
   "nominatim:경기도 김포시 통진읍 11-3": {
    "status": "miss"
+  },
+  "nominatim:경기도 김포시 풍무동 1": {
+   "status": "ok",
+   "lat": 37.606738,
+   "lng": 126.722836,
+   "precision": "dong",
+   "display_name": "풍무동, 김포시, 경기도, 10114, 대한민국",
+   "addresstype": "quarter"
   },
   "nominatim:경기도 남양주시 다산동 6073-2": {
    "status": "ok",
@@ -1481,6 +1500,14 @@
    "display_name": "궁동, 수궁동, 구로구, 서울특별시, 08248, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:서울특별시 구로구 오류동 135-59": {
+   "status": "ok",
+   "lat": 37.491009,
+   "lng": 126.837738,
+   "precision": "dong",
+   "display_name": "오류동, 오류2동, 구로구, 서울특별시, 08357, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:서울특별시 금천구 가산동 140-9": {
    "status": "ok",
    "lat": 37.475325,
@@ -1568,6 +1595,14 @@
    "precision": "dong",
    "display_name": "장안동, 장안1동, 동대문구, 서울특별시, 02624, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:서울특별시 동작구 상도1동 455-7": {
+   "status": "ok",
+   "lat": 37.499931,
+   "lng": 126.95219,
+   "precision": "dong",
+   "display_name": "상도1동, 동작구, 서울특별시, 대한민국",
+   "addresstype": "suburb"
   },
   "nominatim:서울특별시 동작구 상도동 29-62": {
    "status": "ok",
@@ -2454,6 +2489,14 @@
    "lng": 126.72946,
    "precision": "dong",
    "display_name": "금마면, 홍성군, 충청남도, 32280, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:충청북도 음성군 대소읍 34-1": {
+   "status": "ok",
+   "lat": 36.961679,
+   "lng": 127.489832,
+   "precision": "dong",
+   "display_name": "대소읍, 음성군, 충청북도, 27675, 대한민국",
    "addresstype": "town"
   },
   "nominatim:충청북도 음성군 대소읍 582-7": {
