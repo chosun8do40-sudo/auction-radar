@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2026-12-28T12:08:36+09:00",
+ "updated_at": "2026-12-31T16:06:04+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
@@ -23,6 +23,14 @@
    "lng": 127.9342,
    "precision": "dong",
    "display_name": "우산동, 원주시, 강원특별자치도, 26334, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:강원특별자치도 춘천시 후평동 732": {
+   "status": "ok",
+   "lat": 37.882022,
+   "lng": 127.748229,
+   "precision": "dong",
+   "display_name": "후평동, 후평2동, 춘천시, 강원특별자치도, 24278, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:강원특별자치도 평창군 대관령면 382": {
@@ -56,6 +64,17 @@
    "precision": "dong",
    "display_name": "둔내면, 횡성군, 강원특별자치도, 대한민국",
    "addresstype": "town"
+  },
+  "nominatim:경기도 가평군 가평읍": {
+   "status": "ok",
+   "lat": 37.825338,
+   "lng": 127.516606,
+   "precision": "dong",
+   "display_name": "가평읍, 가평군, 경기도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경기도 가평군 가평읍 16-1": {
+   "status": "miss"
   },
   "nominatim:경기도 고양시 덕양구 내유동": {
    "status": "ok",
@@ -389,6 +408,17 @@
    "display_name": "성남동, 중원구, 성남시, 경기도, 13366, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:경기도 수원시 팔달구 고등동": {
+   "status": "ok",
+   "lat": 37.273476,
+   "lng": 127.003168,
+   "precision": "dong",
+   "display_name": "고등동, 팔달구, 수원시, 경기도, 16447, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 수원시 팔달구 고등동 300-16": {
+   "status": "miss"
+  },
   "nominatim:경기도 수원시 팔달구 우만동": {
    "status": "ok",
    "lat": 37.28433,
@@ -463,6 +493,14 @@
   "nominatim:경기도 양주시 장흥면 448-2": {
    "status": "miss"
   },
+  "nominatim:경기도 양평군 양평읍 29": {
+   "status": "ok",
+   "lat": 37.498339,
+   "lng": 127.496378,
+   "precision": "dong",
+   "display_name": "29, 양평중학교길, 신세기그랜드타운, 양평읍, 양평군, 경기도, 12551, 대한민국",
+   "addresstype": "leisure"
+  },
   "nominatim:경기도 양평군 용문면": {
    "status": "ok",
    "lat": 37.484168,
@@ -477,6 +515,9 @@
   "nominatim:경기도 양평군 용문면 176-5": {
    "status": "miss"
   },
+  "nominatim:경기도 양평군 용문면 699-18": {
+   "status": "miss"
+  },
   "nominatim:경기도 오산시 수청동": {
    "status": "ok",
    "lat": 37.16844,
@@ -486,6 +527,17 @@
    "addresstype": "quarter"
   },
   "nominatim:경기도 오산시 수청동 608-3": {
+   "status": "miss"
+  },
+  "nominatim:경기도 용인시 기흥구 고매동": {
+   "status": "ok",
+   "lat": 37.22605,
+   "lng": 127.108922,
+   "precision": "dong",
+   "display_name": "고매동, 기흥구, 용인시, 경기도, 17086, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경기도 용인시 기흥구 고매동 377-13": {
    "status": "miss"
   },
   "nominatim:경기도 용인시 기흥구 언남동": {
@@ -893,6 +945,38 @@
    "display_name": "건천읍, 경주시, 경상북도, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:경상북도 경주시 산내면 1548": {
+   "status": "ok",
+   "lat": 35.744579,
+   "lng": 129.030505,
+   "precision": "dong",
+   "display_name": "산내면, 경주시, 경상북도, 38186, 대한민국",
+   "addresstype": "city_district"
+  },
+  "nominatim:경상북도 구미시 원평동 1052-3": {
+   "status": "ok",
+   "lat": 36.12686,
+   "lng": 128.34196,
+   "precision": "dong",
+   "display_name": "원평동, 구미시, 경상북도, 39227, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상북도 김천시 교동 899": {
+   "status": "ok",
+   "lat": 36.140756,
+   "lng": 128.100244,
+   "precision": "dong",
+   "display_name": "교동, 대신동, 김천시, 경상북도, 39531, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:경상북도 김천시 삼락동 910": {
+   "status": "ok",
+   "lat": 36.139464,
+   "lng": 128.083067,
+   "precision": "dong",
+   "display_name": "삼락동, 대신동, 김천시, 경상북도, 39524, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:경상북도 성주군 초전면 387-2": {
    "status": "ok",
    "lat": 35.99147,
@@ -901,12 +985,36 @@
    "display_name": "초전면, 성주군, 경상북도, 40013, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:경상북도 안동시 풍산읍 715": {
+   "status": "ok",
+   "lat": 36.58872,
+   "lng": 128.58616,
+   "precision": "dong",
+   "display_name": "풍산읍, 안동시, 경상북도, 36621, 대한민국",
+   "addresstype": "town"
+  },
   "nominatim:경상북도 영양군 영양읍 228-10": {
    "status": "ok",
    "lat": 36.665829,
    "lng": 129.114368,
    "precision": "dong",
    "display_name": "영양읍, 영양군, 경상북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 울진군 근남면 119": {
+   "status": "ok",
+   "lat": 36.949947,
+   "lng": 129.379107,
+   "precision": "dong",
+   "display_name": "근남면, 울진군, 경상북도, 대한민국",
+   "addresstype": "town"
+  },
+  "nominatim:경상북도 울진군 근남면 303-3": {
+   "status": "ok",
+   "lat": 36.949947,
+   "lng": 129.379107,
+   "precision": "dong",
+   "display_name": "근남면, 울진군, 경상북도, 대한민국",
    "addresstype": "town"
   },
   "nominatim:경상북도 울진군 북면 1116-3": {
@@ -963,6 +1071,14 @@
    "lng": 126.849149,
    "precision": "dong",
    "display_name": "쌍암동, 첨단1동, 광산구, 광주, 전남광주통합특별시, 62277, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:광주광역시 남구 봉선동 1134-2": {
+   "status": "ok",
+   "lat": 35.123477,
+   "lng": 126.913193,
+   "precision": "dong",
+   "display_name": "봉선동, 남구, 광주, 전남광주통합특별시, 61704, 대한민국",
    "addresstype": "quarter"
   },
   "nominatim:광주광역시 동구 대인동 41-4": {
@@ -1588,6 +1704,14 @@
    "display_name": "도봉동, 도봉1동, 도봉구, 서울특별시, 01305, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:서울특별시 도봉구 쌍문동 460-15": {
+   "status": "ok",
+   "lat": 37.65347,
+   "lng": 127.02715,
+   "precision": "dong",
+   "display_name": "쌍문동, 쌍문1동, 도봉구, 서울특별시, 01376, 대한민국",
+   "addresstype": "quarter"
+  },
   "nominatim:서울특별시 동대문구 장안동 373-1": {
    "status": "ok",
    "lat": 37.57105,
@@ -1890,6 +2014,14 @@
    "display_name": "강화읍, 강화군, 인천광역시, 대한민국",
    "addresstype": "town"
   },
+  "nominatim:인천광역시 검단구 당하동 1080-24": {
+   "status": "ok",
+   "lat": 37.585466,
+   "lng": 126.680507,
+   "precision": "dong",
+   "display_name": "당하동, 검단구, 인천광역시, 대한민국",
+   "addresstype": "suburb"
+  },
   "nominatim:인천광역시 계양구 작전동 679-2": {
    "status": "ok",
    "lat": 37.530409,
@@ -1947,6 +2079,14 @@
    "addresstype": "quarter"
   },
   "nominatim:인천광역시 남동구 구월동 1143-13": {
+   "status": "ok",
+   "lat": 37.449345,
+   "lng": 126.708084,
+   "precision": "dong",
+   "display_name": "구월동, 구월1동, 남동구, 인천광역시, 21564, 대한민국",
+   "addresstype": "quarter"
+  },
+  "nominatim:인천광역시 남동구 구월동 201-31": {
    "status": "ok",
    "lat": 37.449345,
    "lng": 126.708084,
