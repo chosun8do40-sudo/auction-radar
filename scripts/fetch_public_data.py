@@ -73,8 +73,10 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime as dt
+import http.client
 import json
 import os
+import random
 import re
 import ssl
 import sys
@@ -288,9 +290,11 @@ def encode_service_key(raw: str) -> str:
     return urllib.parse.quote(k, safe="")
 
 
-HTTP_TIMEOUT = 30          # 요청 1회 타임아웃(초)
-HTTP_MAX_ATTEMPTS = 3      # 네트워크 오류 시 최대 시도 횟수
-HTTP_BACKOFF_BASE = 2.0    # 재시도 대기(초) — 2s, 4s 로 지수 증가
+HTTP_TIMEOUT = 45          # 요청 1회 타임아웃(초)
+HTTP_MAX_ATTEMPTS = 6      # 네트워크 오류 시 최대 시도 횟수 (6회)
+HTTP_BACKOFF_BASE = 4.0    # 재시도 대기 기본(초) — 4s→8s→16s→32s→60s 지수 증가
+HTTP_BACKOFF_CAP = 60.0    # 재시도 대기 상한(초)
+HTTP_BACKOFF_JITTER = 0.25  # 재시도 대기에 더하는 무작위 지터 비율(±25%)
 
 
 class MolitServiceUnavailable(RuntimeError):
@@ -308,6 +312,15 @@ def _is_tls_error(e: BaseException) -> bool:
     """TLS 핸드셰이크·인증서 오류인지 판별 (urllib 은 URLError.reason 에 원인을 감싼다)."""
     reason = getattr(e, "reason", None)
     return isinstance(e, ssl.SSLError) or isinstance(reason, ssl.SSLError)
+
+
+def _retry_wait(base: float, retry_index: int) -> float:
+    """retry_index(1부터) 번째 재시도 전 대기(초) — 지수 증가(상한 60s) + 무작위 지터."""
+    if base <= 0:
+        return 0.0
+    wait = min(base * (2 ** max(0, retry_index - 1)), HTTP_BACKOFF_CAP)
+    wait *= 1.0 + random.uniform(-HTTP_BACKOFF_JITTER, HTTP_BACKOFF_JITTER)
+    return max(0.0, min(wait, HTTP_BACKOFF_CAP))
 
 
 def _net_err_desc(e: BaseException) -> str:
@@ -328,7 +341,8 @@ def http_get_raw_status(
 ) -> tuple[int, str]:
     """GET 요청 → (HTTP 상태코드, 본문). https 우선, TLS 핸드셰이크 실패 시 http 로 폴백.
 
-    - 네트워크 오류(URLError/TimeoutError/SSLError)는 지수 백오프로 최대 attempts 회 재시도한다.
+    - 네트워크 오류(URLError/TimeoutError/SSLError/ConnectionError/RemoteDisconnected 등
+      http.client.HTTPException/OSError)는 지터를 더한 지수 백오프로 최대 attempts 회(기본 6회) 재시도한다.
     - HTTP 오류 응답(4xx/5xx)은 본문을 그대로 반환한다(게이트웨이 오류 봉투 확인용).
       단 429/5xx 는 일시 오류로 보고 남은 시도가 있으면 재시도한다.
     - 최종 실패 시 쿼리(인증키)를 뺀 URL 과 원인만 담아 RuntimeError 로 알린다.
@@ -349,19 +363,26 @@ def http_get_raw_status(
             body = e.read().decode("utf-8", "replace")
             if (e.code == 429 or 500 <= e.code < 600) and attempt < total:
                 last_desc = f"HTTP {e.code}"
-                wait = backoff * attempt
+                wait = _retry_wait(backoff, attempt)
                 log(f"[http] {target} HTTP {e.code} — {attempt}/{total}회차 실패, {wait:.0f}s 후 재시도")
                 time.sleep(wait)
                 continue
             return e.code, body
-        except (urllib.error.URLError, TimeoutError, ssl.SSLError, ConnectionError) as e:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            ssl.SSLError,
+            ConnectionError,
+            http.client.HTTPException,
+            OSError,
+        ) as e:
             last_desc = _net_err_desc(e)
             # https TLS 핸드셰이크가 막히는 환경이면 http 로 폴백해 남은 시도에 써 본다.
             if base.startswith("https://") and not use_http and _is_tls_error(e):
                 use_http = True
                 log(f"[http] {base} TLS 오류({type(e).__name__}) — http 로 폴백")
             if attempt < total:
-                wait = backoff * attempt
+                wait = _retry_wait(backoff, attempt)
                 log(f"[http] {target} 요청 실패({last_desc}) — {attempt}/{total}회차, {wait:.0f}s 후 재시도")
                 time.sleep(wait)
                 continue
@@ -3321,11 +3342,34 @@ def self_test() -> int:
         except RuntimeError as e:
             emsg = str(e)
             assert "SECRETKEY123" not in emsg and "https://apis.data.go.kr/x/y" in emsg and "timed out" in emsg, emsg
+
+        # 기본 6회 시도: RemoteDisconnected 로 5번 실패해도 6번째에 성공하면 통과한다
+        assert HTTP_MAX_ATTEMPTS == 6, HTTP_MAX_ATTEMPTS
+        tries6: list[str] = []
+
+        def flaky6(req, timeout=None, context=None):
+            tries6.append(req.full_url.split("?", 1)[0])
+            if len(tries6) < HTTP_MAX_ATTEMPTS:
+                raise http.client.RemoteDisconnected("Remote end closed connection without response")
+            return FakeResp(200, b"ok")
+
+        urllib.request.urlopen = flaky6
+        st, body = http_get_raw_status("https://apis.data.go.kr/x/slow", "serviceKey=SECRETKEY", backoff=0)
+        assert st == 200 and body == "ok" and len(tries6) == 6, (st, len(tries6))
+
+        # 지수 백오프: 지터를 빼고 보면 4→8→16→32→60(상한) 초로 증가한다
+        real_jitter = random.uniform
+        random.uniform = lambda a, b: 0.0  # type: ignore[assignment]
+        try:
+            waits = [_retry_wait(HTTP_BACKOFF_BASE, i) for i in range(1, HTTP_MAX_ATTEMPTS)]
+        finally:
+            random.uniform = real_jitter
+        assert waits == [4.0, 8.0, 16.0, 32.0, 60.0], waits
     finally:
         urllib.request.urlopen = real_urlopen
 
     # 활용신청 전(403) 응답은 MolitServiceUnavailable 로 구분되어 해당 유형만 건너뛰게 한다
-    globals()["http_get_status"] = lambda url, params, key, timeout=30: (
+    globals()["http_get_status"] = lambda url, params, key, timeout=HTTP_TIMEOUT: (
         403,
         "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>"
         "<returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>",
