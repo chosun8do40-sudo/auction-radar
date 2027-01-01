@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2026-12-31T16:06:04+09:00",
+ "updated_at": "2027-01-01T09:53:09+09:00",
  "note": "지오코딩 질의문과 좌표 결과 캐시입니다. 인증키 값은 포함되지 않습니다. Geocoding © OpenStreetMap contributors, ODbL 1.0",
  "providers": [
   "nominatim"
@@ -2225,6 +2225,14 @@
    "display_name": "부평동, 부평구, 인천광역시, 대한민국",
    "addresstype": "quarter"
   },
+  "nominatim:인천광역시 부평구 십정동 182-41": {
+   "status": "ok",
+   "lat": 37.476629,
+   "lng": 126.697431,
+   "precision": "dong",
+   "display_name": "십정동, 부평구, 인천광역시, 대한민국",
+   "addresstype": "suburb"
+  },
   "nominatim:인천광역시 서해구 가좌동": {
    "status": "ok",
    "lat": 37.488199,
@@ -2430,6 +2438,14 @@
    "precision": "dong",
    "display_name": "경암동, 군산시, 전북특별자치도, 54034, 대한민국",
    "addresstype": "quarter"
+  },
+  "nominatim:전북특별자치도 부안군 줄포면 1270": {
+   "status": "ok",
+   "lat": 35.59128,
+   "lng": 126.69577,
+   "precision": "dong",
+   "display_name": "줄포면, 부안군, 전북특별자치도, 56326, 대한민국",
+   "addresstype": "town"
   },
   "nominatim:전북특별자치도 익산시 영등동 815": {
    "status": "ok",
